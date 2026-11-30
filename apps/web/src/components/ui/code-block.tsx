@@ -613,7 +613,7 @@ export function InstallCommand({
             // Announces which package manager is selected, not just its label
             aria-pressed={pm === label}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all",
+              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all max-[389px]:gap-1 max-[389px]:px-1.5",
               pm === label
                 ? "bg-background text-foreground shadow-sm"
                 : // foreground/70, not muted-foreground: that was 4.34:1 on
