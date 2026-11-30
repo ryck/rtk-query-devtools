@@ -47,7 +47,7 @@ function Home() {
         <span className="font-mono text-xs tracking-[0.2em] text-primary uppercase">
           TanStack DevTools plugin
         </span>
-        <div className="mt-4 flex items-center justify-between gap-6">
+        <div className="mt-4 flex items-start justify-between gap-6">
           <h1 className="max-w-2xl text-4xl leading-[1.1] font-semibold text-balance text-foreground sm:text-5xl">
             RTK Query has a cache. Now you can actually see it.
           </h1>
