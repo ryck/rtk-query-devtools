@@ -33,12 +33,13 @@ export function SiteHeader() {
         >
           <LogoMark width="18" height="18" />
           {/* Same split as the logo lockup and the og:image. The amber picks
-              up the mark's accent tile. */}
-          <span>
+              up the mark's accent tile. Just the mark on phones, to leave room
+              for the nav; the name stays for screen readers. */}
+          <span className="max-sm:sr-only">
             rtk-query-<span className="text-primary">devtools</span>
           </span>
         </Link>
-        <nav className="flex items-center gap-6 font-mono text-sm text-muted-foreground">
+        <nav className="flex items-center gap-3 font-mono text-xs text-muted-foreground sm:gap-6 sm:text-sm">
           <Link
             to="/features"
             className={textLink}
