@@ -92,8 +92,10 @@ Requires Node `>=24` and pnpm `>=11`. (The published package itself only needs N
 ```bash
 pnpm install
 pnpm dev:demo   # the demo app the e2e suite uses
-pnpm dev:web    # the site and playground
+pnpm dev:web    # the site and playground, on https://rtk-query-devtools.localhost
 ```
+
+The dev URL comes from [portless](https://portless.sh). The first run asks for your password, to use port 443 and trust a local certificate. `PORTLESS=0 pnpm dev:web` skips it and uses Vite's own port.
 
 `pnpm dev` runs `packages/core` in watch mode, for working on the panel with either app
 running alongside it.
