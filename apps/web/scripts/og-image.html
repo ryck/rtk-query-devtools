@@ -105,6 +105,26 @@
         letter-spacing: 0.18em;
         color: #a1a1a1;
       }
+      /* The install command, typed out in the GIF, as in the dotfiles card */
+      .command {
+        letter-spacing: normal;
+        font-size: 17px;
+        color: #fafafa;
+      }
+      .caret {
+        color: #aad94c;
+      }
+      .cursor {
+        display: inline-block;
+        width: 0.6em;
+        height: 1.15em;
+        margin-left: 2px;
+        vertical-align: text-bottom;
+        background: #d08700;
+      }
+      .cursor[hidden] {
+        display: none;
+      }
       .live {
         color: #34d399;
         display: flex;
@@ -189,7 +209,11 @@
 
       <div class="board">
         <div class="board-head">
-          <span>LIVE STATUS</span>
+          <span class="command"
+            ><span class="caret">❯</span>
+            <span id="cmd">pnpm add -D rtk-query-devtools</span
+            ><span id="cursor" class="cursor" hidden></span
+          ></span>
           <span class="live"><span class="dot"></span>LIVE</span>
         </div>
         <div class="row">

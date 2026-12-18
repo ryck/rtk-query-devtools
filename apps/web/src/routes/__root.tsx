@@ -30,14 +30,21 @@ export const Route = createRootRoute({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:url", content: SITE_URL },
       // Absolute URL, because unfurlers don't resolve relative paths.
-      { property: "og:image", content: `${SITE_URL}og-image.png` },
+      // Animated: the install command typed out, then the board's rows
+      { property: "og:image", content: `${SITE_URL}og-image.gif` },
+      { property: "og:image:type", content: "image/gif" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:alt", content: OG_IMAGE_ALT },
+      // The same, as a video: Telegram shows only a GIF's first frame
+      { property: "og:video", content: `${SITE_URL}og-image.mp4` },
+      { property: "og:video:type", content: "video/mp4" },
+      { property: "og:video:width", content: "1200" },
+      { property: "og:video:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
-      { name: "twitter:image", content: `${SITE_URL}og-image.png` },
+      { name: "twitter:image", content: `${SITE_URL}og-image.gif` },
       { name: "twitter:image:alt", content: OG_IMAGE_ALT },
       // Tints browser chrome on mobile to match the page background.
       { name: "theme-color", content: "#0a0a0a" },
