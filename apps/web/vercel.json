@@ -4,6 +4,5 @@
   "outputDirectory": "dist/client",
   "redirects": [
     { "source": "/examples", "destination": "/playground", "permanent": true }
-  ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  ]
 }
