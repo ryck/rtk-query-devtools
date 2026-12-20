@@ -1,8 +1,7 @@
 import { Link } from "@tanstack/react-router"
-import { clsx } from "clsx"
 import { LogoMark } from "@/components/logo-mark"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { textLink, textLinkActive } from "@/lib/link"
+import { navLink, navLinkActive } from "@/lib/link"
 
 // lucide-react dropped brand/logo icons, so a hand-drawn mark is the standard workaround.
 function GithubMark({ size = 15 }: { size?: number }) {
@@ -42,15 +41,15 @@ export function SiteHeader() {
         <nav className="flex items-center gap-3 font-mono text-xs text-muted-foreground sm:gap-6 sm:text-sm">
           <Link
             to="/features"
-            className={textLink}
-            activeProps={{ className: textLinkActive }}
+            className={navLink}
+            activeProps={{ className: navLinkActive }}
           >
             Features
           </Link>
           <Link
             to="/playground"
-            className={textLink}
-            activeProps={{ className: textLinkActive }}
+            className={navLink}
+            activeProps={{ className: navLinkActive }}
           >
             Playground
           </Link>
@@ -61,12 +60,10 @@ export function SiteHeader() {
             // Named for phones, where the visible label is hidden and the mark
             // alone gave an unnamed link (axe: link-name).
             aria-label="GitHub"
-            // The icon sits outside the underline, so the decoration tracks the
-            // label rather than striking through the mark.
             className="flex items-center gap-1.5 transition-colors hover:text-foreground"
           >
             <GithubMark />
-            <span className={clsx(textLink, "hidden sm:inline")}>GitHub</span>
+            <span className="hidden sm:inline">GitHub</span>
           </a>
           <ThemeToggle />
         </nav>
