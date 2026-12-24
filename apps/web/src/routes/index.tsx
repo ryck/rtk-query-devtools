@@ -52,7 +52,7 @@ function Home() {
             RTK Query has a cache. Now you can actually see it.
           </h1>
           {/* Decorative: the wordmark in the header already names the site */}
-          <LogoMark className="size-16 shrink-0 sm:size-28" />
+          <LogoMark className="hidden size-28 shrink-0 md:block" />
         </div>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
           Live status badges, tag-based invalidation, and a request timeline,
