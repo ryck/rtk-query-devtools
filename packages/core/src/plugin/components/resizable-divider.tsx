@@ -54,6 +54,9 @@ export function ResizableDivider({
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize detail panel (double-click to reset, arrow keys to adjust)"
+      // A focusable separator is ARIA's window splitter, an interactive
+      // widget the arrow keys move; the rule only knows separators as static
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       className="rtkq:group rtkq:relative rtkq:w-2 rtkq:shrink-0 rtkq:cursor-col-resize rtkq:touch-none rtkq:select-none"
       onPointerDown={(e) => {
