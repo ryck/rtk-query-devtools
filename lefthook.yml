@@ -1,0 +1,21 @@
+# CI's quick checks (.github/workflows/ci.yml) on each commit; the tests and
+# the build are left to CI.
+# Installed by `pnpm install` (the prepare script). Skip once with
+# `LEFTHOOK=0 git commit`.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      # Formats the staged files and stages the result, rather than failing
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,json,jsonc,json5,md,mdx,css,yml,yaml,html}"
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+    - name: lint
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs}"
+      run: pnpm exec oxlint {staged_files}
+
+    - name: typecheck
+      glob: "*.{ts,tsx}"
+      run: pnpm typecheck
