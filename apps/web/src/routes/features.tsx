@@ -116,6 +116,19 @@ function Features() {
             you're mid-keystroke.
           </Feature>
 
+          <Feature
+            title="Search what an entry holds, not just its name"
+            shot="search-data"
+            alt="A Data search for post #2 narrowing the list to listPosts, with the match highlighted in its open detail"
+          >
+            The scope toggle in the search box switches between <C>Key</C>{" "}
+            (endpoint and arguments), <C>Data</C> (the cached data or error; for
+            mutations, the arguments too) and <C>All</C>. Open a match and its
+            detail starts out searching for the same thing, with every hit
+            highlighted. Values are indexed once per change, so typing stays
+            fast on a large cache.
+          </Feature>
+
           <Feature title="Sort, in either direction">
             Order by last updated, endpoint name, or status severity, ascending
             or descending. The default, most recently updated first, is usually
@@ -123,16 +136,18 @@ function Features() {
           </Feature>
 
           <Feature
-            title="The detail pane"
+            title="Details, right under the row"
             shot="query-detail"
-            alt="A selected query showing Refetch, Invalidate and Remove actions above its metadata"
+            alt="A query row expanded in place, showing Refetch, Invalidate and Remove actions beside its metadata"
           >
-            Select an entry for its endpoint, type (<C>query</C> or{" "}
-            <C>infinitequery</C>), subscriber count, timings, and duration.
-            Provided tags render as chips that jump straight to the Tags tab.
-            Subscriber counts carry a note that they can lag ~500ms: that's RTK
-            Query syncing subscriptions on a throttled timer, not a bug in the
-            panel.
+            Click a row and its detail opens beneath it, so the list keeps its
+            full width; click again to close it. Queries, mutations and the
+            timeline all work the same way. You get the endpoint, type (
+            <C>query</C> or <C>infinitequery</C>), subscriber count, timings,
+            and duration. Provided tags render as chips that jump straight to
+            the Tags tab. Subscriber counts carry a note that they can lag
+            ~500ms: that's RTK Query syncing subscriptions on a throttled timer,
+            not a bug in the panel.
           </Feature>
 
           <Feature
@@ -179,8 +194,15 @@ function Features() {
             as an empty <C>{"{}"}</C>, since those fields aren't enumerable.
           </Feature>
 
+          <Feature title="Search inside a value">
+            Every detail has its own search. It narrows the tree to the paths
+            that match a key or a value, opens them, and highlights each hit, so
+            a single field deep in a large response is one search away.{" "}
+            <kbd>Esc</kbd> clears it.
+          </Feature>
+
           <Feature title="The raw entry, when the summary isn't enough">
-            Each detail pane ends with the complete derived entry, so nothing is
+            Each detail ends with the complete derived entry, so nothing is
             hidden behind the curated rows above it, including the true cache
             key, raw status, and request id.
           </Feature>
@@ -200,7 +222,8 @@ function Features() {
             RTK Query doesn't keep mutation arguments in state, so the panel
             recovers them by correlating against the timeline. You get the
             arguments, the result or error, timings, duration, and a{" "}
-            <C>Remove</C> action. Same search and sort controls as Queries.
+            <C>Remove</C> action. Same search and sort controls as Queries,
+            including searching by arguments, data or error.
           </Feature>
         </FeatureGroup>
 

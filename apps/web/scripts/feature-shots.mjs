@@ -107,6 +107,23 @@ async function captureTheme(theme) {
     console.log(`  ✓ ${name}.png`)
   }
 
+  /**
+   * Scrolls the list holding `locator` so it sits at the top of the list, just
+   * under the toolbar. `offset` leaves a little of what's above in view.
+   */
+  async function scrollToTop(locator, offset = 0) {
+    await locator.evaluate((el, by) => {
+      let scroller = el.parentElement
+      while (scroller && getComputedStyle(scroller).overflowY !== "auto")
+        scroller = scroller.parentElement
+      if (!scroller) return
+      const delta =
+        el.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+      scroller.scrollTop += delta + by
+    }, offset)
+    await page.waitForTimeout(200)
+  }
+
   await page.goto(APP, { waitUntil: "networkidle" })
   await page.waitForTimeout(900)
 
@@ -167,26 +184,53 @@ async function captureTheme(theme) {
   await shot("status-filter", 300)
   await page.getByRole("button", { name: /^Fresh \d+$/ }).click()
 
-  // Detail pane.
+  // Details open inline, under the row they belong to. Each detail shot
+  // scrolls the list so the part it's about sits just below the toolbar.
   await page
     .getByRole("button", { name: /listPosts\(\)/ })
     .first()
     .click()
+  await scrollToTop(page.getByRole("button", { name: /listPosts\(\)/ }))
   await shot("query-detail", 330)
 
-  // Request history + data explorer live further down the detail pane.
-  const detail = page.locator("div.rtkq\\:overflow-y-auto").last()
-  await detail.evaluate((el) => el.scrollTo(0, 210))
+  await scrollToTop(page.getByText(/^Requests \(\d+\)/).first(), -8)
   await shot("request-history", 330)
-  await detail.evaluate((el) => el.scrollTo(0, 470))
+
   // Expand one array item so the shot shows real values and the per-node copy
   // buttons, rather than a column of collapsed `{ 3 }` placeholders.
+  await scrollToTop(page.getByText("Data", { exact: true }).first(), -8)
   const firstItem = page.getByRole("button", { name: /^0:/ }).first()
   if (await firstItem.count()) await firstItem.click()
   await page.waitForTimeout(250)
-  await detail.evaluate((el) => el.scrollTo(0, 470))
+  await scrollToTop(page.getByText("Data", { exact: true }).first(), -8)
   await shot("data-explorer", 330)
-  await detail.evaluate((el) => el.scrollTo(0, 0))
+
+  // Data search: the list finds entries by what they hold, and the open detail
+  // carries the term into its own search, highlighting each match.
+  await page
+    .getByRole("button", { name: /listPosts\(\)/ })
+    .first()
+    .click()
+  await page.getByRole("button", { name: "Search scope: Key" }).click()
+  await page.getByPlaceholder("Search data or error…").fill("post #2")
+  await page.waitForTimeout(300)
+  await page
+    .getByRole("button", { name: /listPosts\(\)/ })
+    .first()
+    .click()
+  await scrollToTop(
+    page.getByRole("searchbox", { name: "Search keys and values" }),
+    -12
+  )
+  await shot("search-data", 330)
+  await page
+    .getByRole("button", { name: /listPosts\(\)/ })
+    .first()
+    .click()
+  await page.getByPlaceholder("Search data or error…").fill("")
+  // Data → All → Key.
+  await page.getByRole("button", { name: "Search scope: Data" }).click()
+  await page.getByRole("button", { name: "Search scope: All" }).click()
 
   // API config strip.
   await page.getByRole("button", { name: /API config/ }).click()
