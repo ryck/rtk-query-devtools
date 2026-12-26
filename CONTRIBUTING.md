@@ -33,4 +33,5 @@ pnpm changeset    # describe your change for the changelog
 ## Releasing
 
 Releases are automated via [Changesets](https://github.com/changesets/changesets).
-Merging the "Version Packages" PR that the release workflow opens publishes to npm.
+Merging the "Version Packages" PR that the release workflow opens publishes to npm, through
+`scripts/publish.sh`; see "Releasing" in [AGENTS.md](AGENTS.md).

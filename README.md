@@ -146,14 +146,19 @@ Unit tests deliberately run against a real store built with `configureStore` and
 rather than hand-written state fixtures, because the internal RTK Query action types this
 package depends on are its main version-coupling risk, and only a real store catches a rename.
 
-### Screenshots
+### Screenshots, clips and OG cards
 
-The images on `/features` are captured from the real panel, never mocked up, in both themes:
+The images and clips on `/features`, and the OG card of each page, are captured from the real
+panel, never mocked up:
 
 ```bash
-pnpm dev:demo                        # in one terminal
-pnpm --filter web run feature-shots  # in another
+pnpm dev:demo                        # in one terminal, then in another:
+pnpm --filter web run feature-shots  # stills, both themes
+pnpm --filter web run feature-clips  # clips, both themes, and the OG card's extra clips
+pnpm --filter web run build && pnpm --filter web run og-image  # the OG cards
 ```
+
+They need ffmpeg on `PATH`. The OG cards use the clips, so record those first.
 
 ## Releasing
 
@@ -165,7 +170,10 @@ pnpm changeset
 ```
 
 Merging to `main` opens a release PR that applies the version bump and changelog. Merging
-_that_ publishes to npm. Versions are never edited by hand.
+_that_ runs `scripts/publish.sh`, which publishes to npm through
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) (no token, with provenance),
+waits for the registry to have it, and tags the release so the workflow creates the GitHub
+release. Versions are never edited by hand.
 
 ## License
 
