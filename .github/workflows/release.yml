@@ -24,7 +24,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+          # No registry-url: npm authenticates through trusted publishing
+          # (id-token: write above), and the .npmrc that registry-url writes
+          # would put a token in the way.
 
       - run: pnpm install --frozen-lockfile
 
@@ -34,7 +36,6 @@ jobs:
         # Uses the workflow's own GitHub token by default
         uses: changesets/action@v2
         with:
-          publish-script: pnpm changeset publish
+          # Publishes with npm, for trusted publishing; see the script.
+          publish-script: bash scripts/publish.sh
           version-script: pnpm changeset version
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
