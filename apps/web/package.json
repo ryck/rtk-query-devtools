@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "typecheck": "tsr generate && tsc --noEmit",
     "logos": "node scripts/logos.mjs",
-    "feature-shots": "node scripts/feature-shots.mjs"
+    "feature-shots": "node scripts/feature-shots.mjs",
+    "feature-clips": "node scripts/feature-clips.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

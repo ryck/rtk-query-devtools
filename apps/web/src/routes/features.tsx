@@ -150,7 +150,11 @@ function Features() {
             how often, and did any of them fail?"
           </Feature>
 
-          <Feature title="Act on the cache">
+          <Feature
+            title="Act on the cache"
+            clip="notice-clip"
+            alt="Refetching the flaky query fails, and a notice reports HTTP 503 from the server"
+          >
             <C>Refetch</C> forces a fresh request. <C>Invalidate</C> invalidates
             everything the entry provides. <C>Remove</C> drops it.{" "}
             <C>Reset API</C> clears the whole cache, behind a confirmation.
@@ -162,8 +166,8 @@ function Features() {
 
           <Feature
             title="Simulate an error or a loading state"
-            shot="simulate"
-            alt="A listPosts row showing a simulated error, with a Restore button in its detail"
+            clip="simulate-clip"
+            alt="Simulate error turns the listPosts query red and marks it with a flask; Restore brings back its data"
           >
             See how your UI handles a failure or a slow request without breaking
             your server. The two buttons beside Refetch force the entry into{" "}
@@ -239,8 +243,8 @@ function Features() {
         >
           <Feature
             title="Grouped by type, expandable to cache keys"
-            shot="tags"
-            alt="The Tags tab showing the Post tag type expanded into ids with invalidate buttons"
+            clip="tags-clip"
+            alt="Expanding the Post tag type lists each id with the query it invalidates; clicking one opens that query"
           >
             Tags group by type, then by id. Each one lists exactly the cache
             entries invalidating it would hit, as RTK itself decides, so the
@@ -273,8 +277,8 @@ function Features() {
 
           <Feature
             title="Replay a request, or open its query"
-            shot="timeline-actions"
-            alt="An expanded timeline request with Replay, Query and Copy buttons"
+            clip="timeline-clip"
+            alt="Opening a timeline request, replaying it, then jumping to the query it filled"
           >
             Open a request to see its arguments and error, then <C>Replay</C> it
             with the same arguments, jump to the cache entry it filled, or copy

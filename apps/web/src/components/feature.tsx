@@ -1,6 +1,8 @@
 import { clsx } from "clsx"
 import type { ReactNode } from "react"
 
+import { FeatureClip } from "./feature-clip"
+
 export function FeatureGroup({
   id,
   eyebrow,
@@ -36,12 +38,16 @@ export function Feature({
   title,
   children,
   shot,
+  clip,
   alt,
 }: {
   title: string
   children: ReactNode
   /** Filename in `/features/{dark,light}`, without the extension. */
   shot?: string
+  /** A recording in `/features/{dark,light}`, `.mp4` with a `.png` poster,
+   *  shown instead of a still. */
+  clip?: string
   alt?: string
 }) {
   return (
@@ -50,7 +56,12 @@ export function Feature({
       <div className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
         {children}
       </div>
-      {shot && (
+      {clip && (
+        <figure className="mt-4 overflow-hidden rounded-xl border border-border bg-card">
+          <FeatureClip clip={clip} label={alt ?? title} />
+        </figure>
+      )}
+      {shot && !clip && (
         <figure
           className={clsx(
             "mt-4 overflow-hidden rounded-xl border border-border bg-card",
