@@ -53,6 +53,13 @@ export function SiteHeader() {
           >
             Playground
           </Link>
+          <Link
+            to="/changelog"
+            className={navLink}
+            activeProps={{ className: navLinkActive }}
+          >
+            Changelog
+          </Link>
           <a
             href="https://github.com/ryck/rtk-query-devtools"
             target="_blank"

@@ -7,7 +7,10 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
-          include: ["packages/core/src/**/*.test.{ts,tsx}"],
+          include: [
+            "packages/core/src/**/*.test.{ts,tsx}",
+            "apps/web/src/**/*.test.{ts,tsx}",
+          ],
           globals: false,
         },
       },
