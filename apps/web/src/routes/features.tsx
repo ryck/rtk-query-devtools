@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { C, Feature, FeatureGroup } from "@/components/feature"
 import { Badge } from "@/components/ui/badge"
+import { textLink } from "@/lib/link"
 
 const TITLE = "Features | RTK Query Devtools"
 const DESCRIPTION =
@@ -33,6 +34,7 @@ const SECTIONS = [
   { id: "timeline", label: "Timeline" },
   { id: "environment", label: "Environment & config" },
   { id: "built-for-real-apps", label: "Built for real apps" },
+  { id: "compared", label: "vs Redux DevTools" },
 ]
 
 function Features() {
@@ -356,6 +358,37 @@ function Features() {
             internal change in <C>2.6.2</C> that reshaped the tag index. It's
             handled transparently, so the panel doesn't care which side of that
             line you're on.
+          </Feature>
+        </FeatureGroup>
+
+        <FeatureGroup
+          id="compared"
+          eyebrow="Compared"
+          title="And the Redux DevTools RTK Query monitor?"
+          lead="It's good, and you can run both. They're built for different jobs."
+        >
+          <Feature title="That one inspects">
+            The Redux DevTools extension ships an{" "}
+            <a
+              href="https://github.com/reduxjs/redux-devtools/tree/main/packages/redux-devtools-rtk-query-monitor"
+              target="_blank"
+              rel="noreferrer"
+              className={textLink}
+            >
+              RTK Query monitor
+            </a>
+            : a sortable, filterable list of queries and mutations, with each
+            entry's data, tags, subscriptions, related actions and api state. If
+            you already live in the extension, it may be all you need.
+          </Feature>
+
+          <Feature title="This one also acts">
+            Refetch, invalidate, remove and reset from the panel, simulate going
+            offline or losing focus, follow every request on a timeline with
+            per-endpoint timings, see what each tag would invalidate, and search
+            inside cached data. It runs in the page, in the same TanStack
+            DevTools shell as TanStack Query's panel. Both read the same store,
+            so nothing stops you using them side by side.
           </Feature>
         </FeatureGroup>
       </div>

@@ -7,10 +7,10 @@ entries, mutations, tags, and requests in real time.
 **[rtk-query-devtools.ryck.dev](https://rtk-query-devtools.ryck.dev/)** hosts a live demo, with the
 panel running against a real RTK Query cache alongside TanStack Query's for comparison.
 
-RTK Query's only debugging surface today is the Redux DevTools action log, where cache
-activity is buried alongside every other reducer. This gives it a dedicated panel: status at
-a glance, a tag/invalidation explorer, a request timeline, and cache actions you can trigger
-from the panel.
+It brings TanStack Query's devtools experience to RTK Query: status at a glance, a
+tag/invalidation explorer, a request timeline, and cache actions you can trigger from the
+panel. The Redux DevTools extension's own [RTK Query monitor](https://github.com/reduxjs/redux-devtools/tree/main/packages/redux-devtools-rtk-query-monitor) inspects the cache; this
+also lets you act on it. See [how they compare](#compared-with-the-redux-devtools-rtk-query-monitor).
 
 ## Install
 
@@ -86,6 +86,32 @@ timing aggregates (fastest / median / average / slowest) and error counts.
 An **API config** strip surfaces `keepUnusedDataFor`, `invalidationBehavior`, and the
 `refetchOn*` flags, and warns when RTK Query reports `middlewareRegistered: "conflict"`,
 which means the same api's middleware is registered twice and caching will misbehave.
+
+## Compared with the Redux DevTools RTK Query monitor
+
+The Redux DevTools extension ships an [RTK Query monitor](https://github.com/reduxjs/redux-devtools/tree/main/packages/redux-devtools-rtk-query-monitor) of its own, and it's good:
+a sortable, filterable list of queries and mutations, with tabs for each entry's data, tags,
+subscriptions, related actions and api state. If you already live in the extension, it may
+be all you need.
+
+This panel is built for a different job: acting on the cache while you debug, from inside the
+page.
+
+|                                                     | Redux DevTools RTK Query monitor                | rtk-query-devtools                     |
+| --------------------------------------------------- | ----------------------------------------------- | -------------------------------------- |
+| Runs in                                             | The Redux DevTools extension, or a dock monitor | The page, through TanStack DevTools    |
+| List, sort, filter, regex search                    | ✓                                               | ✓                                      |
+| Data, tags and subscribers per entry                | ✓                                               | ✓                                      |
+| Redux actions related to an entry                   | ✓                                               | Request history                        |
+| Api state and stats                                 | ✓                                               | Api config strip, per-endpoint timings |
+| Refetch, invalidate, remove, reset                  |                                                 | ✓                                      |
+| Offline and focus simulation                        |                                                 | ✓                                      |
+| Request timeline                                    |                                                 | ✓                                      |
+| Tags grouped by type, with what they'd invalidate   |                                                 | ✓                                      |
+| Search inside cached data                           |                                                 | ✓                                      |
+| `inactive` status for entries about to be collected |                                                 | ✓                                      |
+
+The two don't conflict: both read the same store, so you can run them side by side.
 
 ## Notes
 

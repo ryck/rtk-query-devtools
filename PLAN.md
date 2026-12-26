@@ -2,7 +2,7 @@
 
 ## Context
 
-RTK Query has no dedicated devtools panel. Today its only debugging surface is the Redux DevTools extension, where cache activity is buried in a generic action log alongside every other reducer. You can inspect `state[reducerPath]` as a raw JSON blob, but there is no query-centric view, no status at a glance, and no way to trigger a refetch or invalidate a tag.
+RTK Query's debugging happens in the Redux DevTools extension. Besides the action log, the extension has a dedicated [RTK Query monitor](https://github.com/reduxjs/redux-devtools/tree/main/packages/redux-devtools-rtk-query-monitor) with a query-centric view (this plan originally missed it; see issue #9). That monitor is read-only, though: there is no way to trigger a refetch, invalidate a tag, or simulate going offline, and it lives outside the TanStack DevTools shell.
 
 TanStack Query solves this with a dedicated panel showing every query, its status, its observers, and its data, with buttons to refetch/invalidate/reset. TanStack DevTools has since become a general plugin shell that any library can target, and there is currently **no RTK Query plugin in its marketplace registry**.
 

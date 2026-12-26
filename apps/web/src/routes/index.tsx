@@ -65,7 +65,8 @@ function Home() {
           >
             TanStack DevTools
           </a>
-          . No more digging through the Redux action log to guess what's cached.
+          . See what's cached, then refetch, invalidate or reset it without
+          leaving the page.
         </p>
         {/*
           Base UI's docs say a link should be styled directly rather than

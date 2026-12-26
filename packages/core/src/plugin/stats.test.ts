@@ -58,9 +58,8 @@ describe("computeTimelineStats", () => {
     })
   })
 
-  // The bug in the Redux devtools monitor's equivalent: a default `.sort()` is
-  // lexicographic, so [90, 100] orders as [100, 90] and the median is wrong
-  // whenever durations differ in digit count.
+  // A default `.sort()` is lexicographic, so [90, 100] orders as [100, 90] and
+  // the median is wrong whenever durations differ in digit count.
   it("computes the median numerically, not lexicographically", () => {
     const stats = computeTimelineStats([
       event("listPosts", 100),
