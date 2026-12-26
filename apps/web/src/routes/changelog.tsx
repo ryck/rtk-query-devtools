@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { ogCard } from "@/lib/og-card"
 import markdown from "../../../../packages/core/CHANGELOG.md?raw"
 import {
   PageContentsBar,
@@ -19,6 +20,8 @@ const TITLE = "Changelog | RTK Query Devtools"
 const DESCRIPTION =
   "Every release of rtk-query-devtools: what changed, why, and what to do when upgrading."
 const URL = "https://rtk-query-devtools.ryck.dev/changelog"
+const OG_IMAGE_ALT =
+  "rtk-query-devtools changelog: the latest releases, with their dates."
 const REPO = "https://github.com/ryck/rtk-query-devtools"
 
 export const Route = createFileRoute("/changelog")({
@@ -33,6 +36,7 @@ export const Route = createFileRoute("/changelog")({
       { property: "og:url", content: URL },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
+      ...ogCard("og-changelog", OG_IMAGE_ALT),
     ],
     links: [{ rel: "canonical", href: URL }],
   }),

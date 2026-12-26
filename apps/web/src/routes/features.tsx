@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
+import { ogCard } from "@/lib/og-card"
 import { C, Feature, FeatureGroup } from "@/components/feature"
 import {
   PageContentsBar,
@@ -12,6 +13,8 @@ const TITLE = "Features | RTK Query Devtools"
 const DESCRIPTION =
   "Every feature of the RTK Query devtools panel, with screenshots: cache status, tags and invalidation, a request timeline with per-endpoint timings, a data explorer, and offline/focus simulation."
 const URL = "https://rtk-query-devtools.ryck.dev/features"
+const OG_IMAGE_ALT =
+  "rtk-query-devtools features: the panel cycling through status filters, a simulated error, a failed-refetch notice, timeline replay, tag invalidation, timings and offline mode."
 
 export const Route = createFileRoute("/features")({
   component: Features,
@@ -26,6 +29,7 @@ export const Route = createFileRoute("/features")({
       { property: "og:url", content: URL },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
+      ...ogCard("og-features", OG_IMAGE_ALT),
     ],
     links: [{ rel: "canonical", href: URL }],
   }),

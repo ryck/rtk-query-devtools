@@ -1,5 +1,6 @@
 import { TanStackDevtools } from "@tanstack/react-devtools"
 import { createFileRoute } from "@tanstack/react-router"
+import { ogCard } from "@/lib/og-card"
 import { createRtkQueryDevtoolsPlugin } from "rtk-query-devtools/production"
 import { AppProviders } from "@/components/app-providers"
 import { ArgsExample } from "@/components/examples/args-example"
@@ -23,6 +24,8 @@ const TITLE = "Playground | RTK Query Devtools"
 const DESCRIPTION =
   "The devtools panel running for real, with RTK Query and TanStack Query side by side against the same in-memory API."
 const URL = "https://rtk-query-devtools.ryck.dev/playground"
+const OG_IMAGE_ALT =
+  "rtk-query-devtools playground: RTK Query and TanStack Query entries side by side in one panel."
 
 export const Route = createFileRoute("/playground")({
   component: Playground,
@@ -36,6 +39,7 @@ export const Route = createFileRoute("/playground")({
       { property: "og:url", content: URL },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
+      ...ogCard("og-playground", OG_IMAGE_ALT),
     ],
     links: [{ rel: "canonical", href: URL }],
   }),

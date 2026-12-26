@@ -6,8 +6,10 @@
  *   pnpm --filter web run feature-clips # in another
  *
  * Each clip is recorded in its own browser context, cropped to the panel and
- * encoded as an MP4 with a PNG poster (its last frame), into
- * `public/features/{dark,light}/`. Needs ffmpeg on PATH.
+ * encoded as an MP4 with a PNG poster, into `public/features/{dark,light}/`.
+ * Clips marked `ogOnly` are only for the /features OG card (og-image.mjs), so
+ * they're recorded dark only, into node_modules/.cache/og-clips. Needs ffmpeg
+ * on PATH.
  *
  * Playwright's recordings don't show the mouse, so a cursor is drawn into the
  * page, and every click glides to its target first: otherwise a clip is just
@@ -22,6 +24,7 @@ import { chromium } from "@playwright/test"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const OUT = resolve(HERE, "../public/features")
+const OG_OUT = resolve(HERE, "../node_modules/.cache/og-clips")
 const APP = process.env.DEMO_URL ?? "http://localhost:5173/"
 const PANEL = "#plugin-container-rtk-query-devtools"
 const VIEWPORT = { width: 1280, height: 900 }
@@ -109,7 +112,7 @@ const browser = await chromium.launch()
  * Records one clip: `setup` runs off camera (it's trimmed away), `act` is
  * what the clip shows.
  */
-async function record(theme, name, { setup, act }) {
+async function record(theme, name, { setup, act, ogOnly }) {
   const videoDir = mkdtempSync(join(tmpdir(), "rtkq-clip-"))
   const context = await browser.newContext({
     viewport: VIEWPORT,
@@ -148,6 +151,16 @@ async function record(theme, name, { setup, act }) {
     tab: (label) =>
       page.getByRole("tab", { name: new RegExp(`^${label}`) }).first(),
     demoTab: (label) => page.getByRole("tab", { name: label, exact: true }),
+    /** Visits demo tabs off camera, so the cache has a mix of entries. */
+    seed: async (...labels) => {
+      for (const label of labels) {
+        // Sequential on purpose: each tab's queries settle before the next.
+        // eslint-disable-next-line no-await-in-loop
+        await page.getByRole("tab", { name: label, exact: true }).click()
+        // eslint-disable-next-line no-await-in-loop
+        await page.waitForTimeout(700)
+      }
+    },
     row: (text) =>
       panel.locator('div[role="button"]').filter({ hasText: text }).first(),
     wait: (ms) => page.waitForTimeout(ms),
@@ -174,7 +187,7 @@ async function record(theme, name, { setup, act }) {
   await context.close()
   const raw = await video.path()
 
-  const outDir = `${OUT}/${theme}`
+  const outDir = ogOnly ? OG_OUT : `${OUT}/${theme}`
   mkdirSync(outDir, { recursive: true })
   const crop = `crop=${even(box.width)}:${even(box.height)}:${even(box.x)}:${even(box.y)}`
   execFileSync(
@@ -235,6 +248,24 @@ async function record(theme, name, { setup, act }) {
 }
 
 const CLIPS = {
+  // Filters by status, then finds entries by what their data holds.
+  "queries-clip": {
+    ogOnly: true,
+    setup: async ({ click, seed, tab }) => {
+      await seed("Flaky", "Polling", "Users", "Posts")
+      await click(tab("Queries"))
+    },
+    act: async ({ click, page, panel, wait }) => {
+      await click(panel.getByRole("button", { name: /^Error \d+$/ }))
+      await wait(1200)
+      await click(panel.getByRole("button", { name: /^Error \d+$/ }))
+      await wait(500)
+      await click(panel.getByRole("button", { name: "Search scope: Key" }))
+      await click(panel.getByPlaceholder("Search data or error…"))
+      await page.keyboard.type("post #2", { delay: 110 })
+      await wait(1400)
+    },
+  },
   // Fails a query, then brings it back.
   "simulate-clip": {
     setup: async ({ click, tab }) => {
@@ -301,6 +332,31 @@ const CLIPS = {
       await wait(1300)
     },
   },
+  // Per-endpoint timings, from the timeline.
+  "timings-clip": {
+    ogOnly: true,
+    setup: async ({ click, seed, tab }) => {
+      await seed("Flaky", "Users", "Posts")
+      await click(tab("Timeline"))
+    },
+    act: async ({ click, panel, wait }) => {
+      await click(panel.getByRole("button", { name: /Timings/ }))
+      await wait(2000)
+    },
+  },
+  // Offline, then back online, which refetches: RTK Query's own actions.
+  "environment-clip": {
+    ogOnly: true,
+    setup: async ({ click, tab }) => {
+      await click(tab("Queries"))
+    },
+    act: async ({ click, panel, wait }) => {
+      await click(panel.getByRole("button", { name: "Online", exact: true }))
+      await wait(1200)
+      await click(panel.getByRole("button", { name: "Offline", exact: true }))
+      await wait(1400)
+    },
+  },
 }
 
 const only = process.argv.slice(2)
@@ -308,6 +364,7 @@ for (const theme of ["dark", "light"]) {
   console.log(`\n=== ${theme} ===`)
   for (const [name, clip] of Object.entries(CLIPS)) {
     if (only.length && !only.includes(name)) continue
+    if (clip.ogOnly && theme !== "dark") continue
     // Sequential on purpose: every clip drives the same demo server.
     // eslint-disable-next-line no-await-in-loop
     await record(theme, name, clip)

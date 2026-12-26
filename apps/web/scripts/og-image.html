@@ -80,6 +80,30 @@
       h1 .dim {
         color: #d4d4d4;
       }
+      h1 .dim:empty {
+        display: none;
+      }
+      /* The /features card: the board is a screen the feature clips play in,
+         sized by og-image.mjs to the clips' shape, and the URL moves up beside
+         the wordmark to give it the room. */
+      .clipcard .board {
+        flex: 1;
+        margin-top: 28px;
+        display: flex;
+        flex-direction: column;
+        align-self: flex-start;
+      }
+      .clipcard .screen {
+        flex: 1;
+        margin: 0 12px 12px;
+      }
+      .clipcard .url {
+        position: absolute;
+        top: 54px;
+        right: 64px;
+        margin: 0;
+        line-height: 34px;
+      }
       .url {
         margin-top: 24px;
         font-family: JetBrainsMono, monospace;
@@ -168,12 +192,25 @@
       .subs {
         color: #a1a1a1;
         font-size: 17px;
-        width: 62px;
+        min-width: 62px;
         text-align: right;
+        white-space: nowrap;
+      }
+      .args {
+        color: #a1a1a1;
+      }
+      /* The panel's own colours for a simulated entry and a tag. */
+      .simulated {
+        background: rgba(245, 158, 11, 0.14);
+        color: #f59e0b;
+      }
+      .tag {
+        background: rgba(129, 140, 248, 0.16);
+        color: #a5b4fc;
       }
     </style>
   </head>
-  <body>
+  <body class="CARD_CLASS">
     <div class="glow"></div>
     <div class="page">
       <div class="brand">
@@ -203,43 +240,22 @@
       </div>
 
       <h1>
-        <span>RTK Query has a cache.</span>
-        <span class="dim">Now you can actually see it.</span>
+        <span>CARD_TITLE</span>
+        <span class="dim">CARD_DIM</span>
       </h1>
 
       <div class="board">
         <div class="board-head">
           <span class="command"
-            ><span class="caret">❯</span>
-            <span id="cmd">pnpm add -D rtk-query-devtools</span
+            ><span class="caret">❯</span> <span id="cmd">CARD_COMMAND</span
             ><span id="cursor" class="cursor" hidden></span
           ></span>
           <span class="live"><span class="dot"></span>LIVE</span>
         </div>
-        <div class="row">
-          <span class="endpoint"
-            >getPost<span style="color: #a1a1a1">(1)</span></span
-          >
-          <span class="badge fresh">FRESH</span>
-          <span class="subs">1 sub</span>
-        </div>
-        <div class="row">
-          <span class="endpoint"
-            >listPosts<span style="color: #a1a1a1">()</span></span
-          >
-          <span class="badge fresh">FRESH</span>
-          <span class="subs">2 subs</span>
-        </div>
-        <div class="row">
-          <span class="endpoint"
-            >listPostsFlaky<span style="color: #a1a1a1">()</span></span
-          >
-          <span class="badge error">ERROR</span>
-          <span class="subs">1 sub</span>
-        </div>
+        CARD_ROWS
       </div>
 
-      <div class="url">rtk-query-devtools.ryck.dev</div>
+      <div class="url">CARD_URL</div>
     </div>
   </body>
 </html>
