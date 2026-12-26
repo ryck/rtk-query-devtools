@@ -70,6 +70,10 @@
  */
 @theme inline {
   --font-heading: var(--font-sans);
+  /* Wide enough for the table of contents in the margin beside the page: the
+     page, a 2rem gap and an 11rem column on each side, with room to spare. A
+     1440pt Mac screen, such as a MacBook Air's, just fits */
+  --breakpoint-toc: 90rem;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -148,6 +152,10 @@
 
   /* Matches ryck.dev. */
   --radius: 0.625rem;
+
+  /* The sticky site header's height: py-4 around a 2rem row, plus its border.
+     The table of contents sticks below it, and anchor jumps land clear of it. */
+  --header-height: calc(4rem + 1px);
 }
 
 .dark {
@@ -185,10 +193,12 @@
     /* Tells the browser which way to render its own chrome: scrollbars, form
        controls, the address bar on mobile. */
     color-scheme: light;
-    /* For the /features section index, so jumping between sections reads as
-       movement through the page rather than a cut. Guarded below, since a
-       long smooth scroll is exactly what vestibular sensitivity reacts to. */
+    /* Anchored jumps between sections read as movement through the page
+       rather than a cut. Guarded below, since a long smooth scroll is exactly
+       what vestibular sensitivity reacts to. */
     scroll-behavior: smooth;
+    /* As in ryck.rocks: section links land below the sticky header. */
+    scroll-padding-top: calc(var(--header-height) + 1rem);
     @apply font-sans;
   }
 

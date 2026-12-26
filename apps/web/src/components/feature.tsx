@@ -15,9 +15,9 @@ export function FeatureGroup({
   children: ReactNode
 }) {
   return (
-    // `scroll-mt-24` clears the sticky header: without it an anchored section
-    // lands underneath the bar and its eyebrow is hidden.
-    <section id={id} className="scroll-mt-24 border-t border-border pt-12">
+    // No scroll margin of its own: the page's scroll-padding clears the
+    // sticky header, and the contents bar adds its own on narrow screens.
+    <section id={id} className="border-t border-border pt-12">
       <span className="font-mono text-xs tracking-[0.2em] text-primary uppercase">
         {eyebrow}
       </span>

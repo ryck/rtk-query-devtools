@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { C, Feature, FeatureGroup } from "@/components/feature"
-import { Badge } from "@/components/ui/badge"
+import {
+  PageContentsBar,
+  PageContentsBody,
+  usePageContents,
+} from "@/components/page-contents"
+import type { TableOfContentsItem } from "@/hooks/use-table-of-contents"
 import { textLink } from "@/lib/link"
 
 const TITLE = "Features | RTK Query Devtools"
@@ -26,18 +31,20 @@ export const Route = createFileRoute("/features")({
   }),
 })
 
-const SECTIONS = [
-  { id: "queries", label: "Queries" },
-  { id: "data", label: "Data explorer" },
-  { id: "mutations", label: "Mutations" },
-  { id: "tags", label: "Tags" },
-  { id: "timeline", label: "Timeline" },
-  { id: "environment", label: "Environment & config" },
-  { id: "built-for-real-apps", label: "Built for real apps" },
-  { id: "compared", label: "vs Redux DevTools" },
+const SECTIONS: TableOfContentsItem[] = [
+  { id: "queries", title: "Queries", depth: 2 },
+  { id: "data", title: "Data explorer", depth: 2 },
+  { id: "mutations", title: "Mutations", depth: 2 },
+  { id: "tags", title: "Tags", depth: 2 },
+  { id: "timeline", title: "Timeline", depth: 2 },
+  { id: "environment", title: "Environment & config", depth: 2 },
+  { id: "built-for-real-apps", title: "Built for real apps", depth: 2 },
+  { id: "compared", title: "vs Redux DevTools", depth: 2 },
 ]
 
 function Features() {
+  const contents = usePageContents(SECTIONS)
+
   return (
     <main className="mx-auto max-w-5xl px-6 py-16 sm:py-20">
       <span className="font-mono text-xs tracking-[0.2em] text-primary uppercase">
@@ -53,28 +60,8 @@ function Features() {
         is what you get.
       </p>
 
-      <nav aria-label="Sections" className="mt-8 flex flex-wrap gap-2">
-        {SECTIONS.map((section) => (
-          // Deliberately not the shared `textLink` treatment: these are a pill
-          // index, not prose links, and underlining them would flatten the
-          // distinction (see lib/link.ts).
-          <Badge
-            key={section.id}
-            variant="outline"
-            className="h-auto px-3 py-1 text-muted-foreground transition-colors hover:border-mist hover:text-foreground"
-            // False positive: Base UI's `render` prop is a template, not the
-            // final element. The rendered anchor takes `section.label` as its
-            // children from the Badge below; the linter only sees the empty
-            // placeholder written here.
-            // oxlint-disable-next-line jsx-a11y/anchor-has-content, jsx-a11y/control-has-associated-label
-            render={<a href={`#${section.id}`} />}
-          >
-            {section.label}
-          </Badge>
-        ))}
-      </nav>
-
-      <div className="mt-16 flex flex-col gap-16">
+      <PageContentsBar {...contents} />
+      <PageContentsBody {...contents} className="mt-16 flex flex-col gap-16">
         <FeatureGroup
           id="queries"
           eyebrow="Queries"
@@ -391,7 +378,7 @@ function Features() {
             so nothing stops you using them side by side.
           </Feature>
         </FeatureGroup>
-      </div>
+      </PageContentsBody>
     </main>
   )
 }
