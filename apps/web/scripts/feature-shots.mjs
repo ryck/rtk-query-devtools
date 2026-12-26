@@ -232,6 +232,22 @@ async function captureTheme(theme) {
   await page.getByRole("button", { name: "Search scope: Data" }).click()
   await page.getByRole("button", { name: "Search scope: All" }).click()
 
+  // A simulated error: the row turns red and carries the flask, and the
+  // detail swaps the simulate buttons for Restore.
+  await page
+    .getByRole("button", { name: /listPosts\(\)/ })
+    .first()
+    .click()
+  await scrollToTop(page.getByRole("button", { name: /listPosts\(\)/ }))
+  await page.getByRole("button", { name: "Simulate error" }).click()
+  await shot("simulate", 240)
+  await page.getByRole("button", { name: "Restore", exact: true }).click()
+  await page.waitForTimeout(600)
+  await page
+    .getByRole("button", { name: /listPosts\(\)/ })
+    .first()
+    .click()
+
   // API config strip.
   await page.getByRole("button", { name: /API config/ }).click()
   await shot("api-config", 300)
@@ -263,7 +279,7 @@ async function captureTheme(theme) {
   // --- Tags -----------------------------------------------------------------
   await tab("Tags").click()
   await page.waitForTimeout(400)
-  const group = page.getByRole("button", { name: /^Post/ }).first()
+  const group = page.getByRole("button", { name: /\bPost \d+ ids/ }).first()
   if (await group.count()) await group.click()
   await shot("tags", 300)
 
@@ -271,6 +287,14 @@ async function captureTheme(theme) {
   await tab("Timeline").click()
   await page.waitForTimeout(400)
   await shot("timeline", 330)
+  // A request opened, with Replay, Query and Copy.
+  const request = page
+    .locator('div[role="button"]')
+    .filter({ hasText: "listPosts" })
+    .first()
+  await request.click()
+  await shot("timeline-actions", 330)
+  await request.click()
   await page.getByRole("button", { name: /Timings/ }).click()
   await shot("timings", 330)
 

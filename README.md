@@ -48,6 +48,7 @@ page.
 | Redux actions related to an entry                   | ✓                                               | Request history                        |
 | Api state and stats                                 | ✓                                               | Api config strip, per-endpoint timings |
 | Refetch, invalidate, remove, reset                  |                                                 | ✓                                      |
+| Simulate an error or loading state                  |                                                 | ✓                                      |
 | Offline and focus simulation                        |                                                 | ✓                                      |
 | Request timeline                                    |                                                 | ✓                                      |
 | Tags grouped by type, with what they'd invalidate   |                                                 | ✓                                      |

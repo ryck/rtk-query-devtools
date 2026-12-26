@@ -155,7 +155,22 @@ function Features() {
             everything the entry provides. <C>Remove</C> drops it.{" "}
             <C>Reset API</C> clears the whole cache, behind a confirmation.
             Refetch needs the real api object, so it's disabled with an
-            explanation if you didn't pass <C>apis</C>.
+            explanation if you didn't pass <C>apis</C>. If a refetch fails, a
+            notice says so, with the server's error, instead of the failure
+            quietly landing in a row you may not be looking at.
+          </Feature>
+
+          <Feature
+            title="Simulate an error or a loading state"
+            shot="simulate"
+            alt="A listPosts row showing a simulated error, with a Restore button in its detail"
+          >
+            See how your UI handles a failure or a slow request without breaking
+            your server. The two buttons beside Refetch force the entry into{" "}
+            <C>error</C> or hold it in <C>fetching</C>, using the same actions a
+            real request dispatches, so your components react exactly as they
+            would in production. A flask marks the row while it's simulated, and{" "}
+            <C>Restore</C> refetches the real data.
           </Feature>
         </FeatureGroup>
 
@@ -227,11 +242,13 @@ function Features() {
             shot="tags"
             alt="The Tags tab showing the Post tag type expanded into ids with invalidate buttons"
           >
-            Tags group by type, then by id, and expand to the exact cache
-            entries each one touches. Click a cache key to jump to it in
-            Queries. Invalidate a single id or the whole type from here. Tags
-            provided without an id show as <C>none</C> rather than RTK's
-            internal sentinel.
+            Tags group by type, then by id. Each one lists exactly the cache
+            entries invalidating it would hit, as RTK itself decides, so the
+            surprises show up here rather than in your app: a tag without an id
+            hits every query providing that type, not just its own. Click a
+            cache key to jump to it in Queries, or invalidate a single id or the
+            whole type. The list is virtualized like the others, so a cache with
+            thousands of tags stays fast.
           </Feature>
         </FeatureGroup>
 
@@ -252,6 +269,17 @@ function Features() {
             capture when you want a stable view, or clear it. The buffer holds
             the last 500 events by default, configurable via{" "}
             <C>maxTimelineEntries</C>.
+          </Feature>
+
+          <Feature
+            title="Replay a request, or open its query"
+            shot="timeline-actions"
+            alt="An expanded timeline request with Replay, Query and Copy buttons"
+          >
+            Open a request to see its arguments and error, then <C>Replay</C> it
+            with the same arguments, jump to the cache entry it filled, or copy
+            it as JSON for a bug report. Mutations aren't replayed, since that
+            would send them to your server again.
           </Feature>
 
           <Feature
