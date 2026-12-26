@@ -14,18 +14,23 @@ import { selectMutationEntries } from "../../selectors"
 import type { DerivedQueryStatus, MutationEntry } from "../../types"
 import { ALL_APIS, buildApiOptions } from "../all-apis"
 import { formatDuration, formatRelativeTime, formatTimestamp } from "../format"
-import { useDetailPanelWidth } from "../hooks/use-detail-panel-width"
 import {
   enumCodec,
   sortOrderCodec,
   usePersistentState,
 } from "../hooks/use-persistent-state"
-import { createSearchMatcher, SEARCH_MODES, type SearchMode } from "../search"
+import {
+  createSearchMatcher,
+  getSearchTokens,
+  SEARCH_MODES,
+  SEARCH_SCOPES,
+  type SearchMode,
+  type SearchScope,
+} from "../search"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 import { EmptyState } from "./empty-state"
 import { EntryDetail } from "./entry-detail"
 import { EntryRow } from "./entry-row"
-import { ResizableDivider } from "./resizable-divider"
 import { IconBadge } from "./status-badge"
 import type { SelectOption, SortOrder } from "./toolbar"
 import { Toolbar, ToolbarButton } from "./toolbar"
@@ -109,6 +114,18 @@ export interface MutationsTabProps {
   onApiChange: (reducerPath: string) => void
 }
 
+const SEARCH_PLACEHOLDERS: Record<SearchScope, string> = {
+  key: "Search endpoint…",
+  data: "Search args, data or error…",
+  all: "Search endpoint, args, data or error…",
+}
+
+const SEARCH_SCOPE_DESCRIPTIONS: Record<SearchScope, string> = {
+  key: "Filter mutations by endpoint or request ID",
+  data: "Filter mutations by args, data or error",
+  all: "Filter mutations by endpoint, request ID, args, data or error",
+}
+
 export function MutationsTab({
   classes,
   registry,
@@ -133,6 +150,11 @@ export function MutationsTab({
     "fuzzy",
     enumCodec(SEARCH_MODES)
   )
+  const [searchScope, setSearchScope] = usePersistentState<SearchScope>(
+    "mutations.searchScope",
+    "key",
+    enumCodec(SEARCH_SCOPES)
+  )
   const [selectedKey, setSelectedKey] = useState<string | undefined>(undefined)
 
   const isAllApis = activeApi === ALL_APIS
@@ -148,11 +170,30 @@ export function MutationsTab({
     () => createSearchMatcher(search, searchMode),
     [search, searchMode]
   )
-  const filtered = useMemo(
-    () =>
-      allEntries.filter((e) => matcher.matches(e.endpointName, e.requestId)),
-    [allEntries, matcher]
-  )
+  // Args live on the timeline, not the substate (see `mutationEvent` below).
+  // Rebuilt each render for the same reason that lookup isn't memoized; it
+  // only runs while a data search is active, over at most 500 events.
+  const searchesData = !matcher.empty && searchScope !== "key"
+  const argsByRequestId = new Map<string, unknown>()
+  if (searchesData) {
+    for (const e of registry.getTimeline()) {
+      if (e.kind === "mutation")
+        argsByRequestId.set(e.requestId, e.originalArgs)
+    }
+  }
+  const filtered = matcher.empty
+    ? allEntries
+    : allEntries.filter(
+        (e) =>
+          (searchScope !== "data" &&
+            matcher.matches(e.endpointName, e.requestId)) ||
+          (searchesData &&
+            (matcher.matchesTokens(
+              getSearchTokens(argsByRequestId.get(e.requestId))
+            ) ||
+              matcher.matchesTokens(getSearchTokens(e.data)) ||
+              matcher.matchesTokens(getSearchTokens(e.error))))
+      )
 
   const sorted = useMemo(
     () => filtered.toSorted((a, b) => compareMutations(a, b, sort) * sortOrder),
@@ -179,19 +220,79 @@ export function MutationsTab({
     : undefined
 
   const parentRef = useRef<HTMLDivElement>(null)
-  const {
-    width: detailPanelWidth,
-    resizeBy,
-    reset: resetWidth,
-  } = useDetailPanelWidth()
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 40,
+    // Rows are measured, not fixed: the selected one carries its detail.
+    getItemKey: (index) => sorted[index]?.cacheKey ?? index,
     overscan: 10,
   })
 
   const apiOptions: SelectOption[] = buildApiOptions(reducerPaths)
+
+  const detail = selected && (
+    <EntryDetail
+      classes={classes}
+      searchKey={selected.cacheKey}
+      initialSearch={
+        searchScope !== "key" && searchMode === "fuzzy" ? search : undefined
+      }
+      metaRows={[
+        { label: "Request ID", value: selected.requestId },
+        {
+          label: "Started",
+          value: selected.startedTimeStamp
+            ? new Date(selected.startedTimeStamp).toLocaleTimeString()
+            : "—",
+        },
+        {
+          label: "Fulfilled",
+          value: selected.fulfilledTimeStamp
+            ? `${new Date(selected.fulfilledTimeStamp).toLocaleTimeString()} (${formatRelativeTime(selected.fulfilledTimeStamp)})`
+            : "—",
+        },
+        {
+          label: "Duration",
+          value:
+            selected.startedTimeStamp !== undefined &&
+            selected.fulfilledTimeStamp !== undefined
+              ? formatDuration(
+                  selected.fulfilledTimeStamp - selected.startedTimeStamp
+                )
+              : "—",
+        },
+      ]}
+      jsonSections={[
+        ...(mutationEvent
+          ? [
+              {
+                label: "Arguments",
+                value: mutationEvent.originalArgs,
+              },
+            ]
+          : []),
+        { label: "Data", value: selected.data },
+        ...(selected.error !== undefined
+          ? [{ label: "Error", value: selected.error }]
+          : []),
+        { label: "Mutation entry", value: selected },
+      ]}
+      actions={
+        <ToolbarButton
+          classes={classes}
+          icon={Trash2}
+          variant="danger"
+          onClick={() => {
+            removeMutationEntry(registry, selected.reducerPath, selected)
+            setSelectedKey(undefined)
+          }}
+        >
+          Remove
+        </ToolbarButton>
+      }
+    />
+  )
 
   return (
     <div className="rtkq:flex rtkq:h-full rtkq:flex-col">
@@ -199,7 +300,10 @@ export function MutationsTab({
         classes={classes}
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search endpoint…"
+        searchPlaceholder={SEARCH_PLACEHOLDERS[searchScope]}
+        searchScope={searchScope}
+        onSearchScopeChange={setSearchScope}
+        searchScopeDescriptions={SEARCH_SCOPE_DESCRIPTIONS}
         apiOptions={apiOptions}
         activeApi={activeApi}
         onApiChange={onApiChange}
@@ -240,9 +344,12 @@ export function MutationsTab({
               {virtualizer.getVirtualItems().map((row) => {
                 const entry = sorted[row.index]
                 if (!entry) return null
+                const isSelected = entry === selected
                 return (
                   <div
                     key={entry.cacheKey}
+                    data-index={row.index}
+                    ref={virtualizer.measureElement}
                     style={{
                       position: "absolute",
                       top: 0,
@@ -255,99 +362,18 @@ export function MutationsTab({
                       classes={classes}
                       entry={entry}
                       showApi={isAllApis}
-                      selected={entry.cacheKey === selectedKey}
-                      onSelect={() => setSelectedKey(entry.cacheKey)}
+                      selected={isSelected}
+                      onSelect={() =>
+                        setSelectedKey(isSelected ? undefined : entry.cacheKey)
+                      }
                     />
+                    {isSelected && detail}
                   </div>
                 )
               })}
             </div>
           )}
         </div>
-
-        {selected && (
-          <>
-            <ResizableDivider
-              classes={classes}
-              onResize={resizeBy}
-              onReset={resetWidth}
-            />
-            <div
-              className="rtkq:shrink-0 rtkq:overflow-hidden"
-              style={{ width: detailPanelWidth }}
-            >
-              <EntryDetail
-                classes={classes}
-                heading={selected.endpointName}
-                statusNode={
-                  <MutationStatusBadge
-                    status={selected.status}
-                    classes={classes}
-                  />
-                }
-                metaRows={[
-                  { label: "Request ID", value: selected.requestId },
-                  {
-                    label: "Started",
-                    value: selected.startedTimeStamp
-                      ? new Date(selected.startedTimeStamp).toLocaleTimeString()
-                      : "—",
-                  },
-                  {
-                    label: "Fulfilled",
-                    value: selected.fulfilledTimeStamp
-                      ? `${new Date(selected.fulfilledTimeStamp).toLocaleTimeString()} (${formatRelativeTime(selected.fulfilledTimeStamp)})`
-                      : "—",
-                  },
-                  {
-                    label: "Duration",
-                    value:
-                      selected.startedTimeStamp !== undefined &&
-                      selected.fulfilledTimeStamp !== undefined
-                        ? formatDuration(
-                            selected.fulfilledTimeStamp -
-                              selected.startedTimeStamp
-                          )
-                        : "—",
-                  },
-                ]}
-                onClose={() => setSelectedKey(undefined)}
-                jsonSections={[
-                  ...(mutationEvent
-                    ? [
-                        {
-                          label: "Arguments",
-                          value: mutationEvent.originalArgs,
-                        },
-                      ]
-                    : []),
-                  { label: "Data", value: selected.data },
-                  ...(selected.error !== undefined
-                    ? [{ label: "Error", value: selected.error }]
-                    : []),
-                  { label: "Mutation entry", value: selected },
-                ]}
-                actions={
-                  <ToolbarButton
-                    classes={classes}
-                    icon={Trash2}
-                    variant="danger"
-                    onClick={() => {
-                      removeMutationEntry(
-                        registry,
-                        selected.reducerPath,
-                        selected
-                      )
-                      setSelectedKey(undefined)
-                    }}
-                  >
-                    Remove
-                  </ToolbarButton>
-                }
-              />
-            </div>
-          </>
-        )}
       </div>
     </div>
   )
@@ -375,6 +401,7 @@ function MutationRow({
     <EntryRow
       classes={classes}
       selected={selected}
+      expanded={selected}
       onSelect={onSelect}
       statusNode={
         <MutationStatusBadge status={entry.status} classes={classes} />

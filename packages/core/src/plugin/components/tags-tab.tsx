@@ -211,7 +211,7 @@ export function TagsTab({
                   variant={
                     feedbackKey === `all:${groupKey(group)}`
                       ? "success"
-                      : "default"
+                      : "warning"
                   }
                   title="Marks every query providing this tag as stale; only queries with an active subscriber refetch immediately, others refetch next time they're subscribed."
                   onClick={() => {
@@ -249,7 +249,7 @@ export function TagsTab({
                             classes={classes}
                             icon={feedbackKey === entryKey ? Check : RotateCw}
                             variant={
-                              feedbackKey === entryKey ? "success" : "default"
+                              feedbackKey === entryKey ? "success" : "warning"
                             }
                             title="Marks queries providing this tag as stale; only queries with an active subscriber refetch immediately, others refetch next time they're subscribed."
                             onClick={() => {

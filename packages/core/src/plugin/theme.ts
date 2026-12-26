@@ -29,7 +29,10 @@ export interface RtkQueryDevtoolsClasses {
   accentBorder: string
   danger: string
   dangerBorder: string
-  /** For controls that put the panel into a simulated, not-real state. */
+  /**
+   * For controls that put the panel into a simulated, not-real state, and
+   * for Invalidate, which marks data stale without removing it.
+   */
   warning: string
   warningBorder: string
   status: Record<DerivedQueryStatus, StatusClasses>
@@ -40,6 +43,8 @@ export interface RtkQueryDevtoolsClasses {
     number: string
     boolean: string
     muted: string
+    /** A search match inside a key or value. */
+    match: string
   }
 }
 
@@ -94,6 +99,7 @@ const lightClasses: RtkQueryDevtoolsClasses = {
     number: "rtkq:text-amber-700",
     boolean: "rtkq:text-blue-700",
     muted: "rtkq:text-neutral-400",
+    match: "rtkq:rounded-sm rtkq:bg-amber-200 rtkq:text-inherit",
   },
 }
 
@@ -148,6 +154,7 @@ const darkClasses: RtkQueryDevtoolsClasses = {
     number: "rtkq:text-amber-400",
     boolean: "rtkq:text-blue-400",
     muted: "rtkq:text-neutral-500",
+    match: "rtkq:rounded-sm rtkq:bg-amber-400/30 rtkq:text-inherit",
   },
 }
 

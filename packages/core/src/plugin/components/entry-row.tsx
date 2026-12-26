@@ -14,6 +14,12 @@ export interface EntryRowProps {
    * never grows past a single line no matter how many fields it carries.
    */
   subtitle?: string
+  /**
+   * Indicators that belong to the entry itself (polling, say), shown right
+   * after the subtitle. Kept out of `badges` so that, present or not, they
+   * never shift the right-hand columns out of line with the other rows.
+   */
+  indicators?: ReactNode
   /** Tab-specific indicators (polling pill, subscriber count, "forced", …), rendered before the timestamp/duration columns. */
   badges?: ReactNode
   /**
@@ -26,6 +32,8 @@ export interface EntryRowProps {
   /** Preformatted (e.g. via `formatDuration`), fixed-width column, always the row's rightmost element. */
   duration?: string
   selected: boolean
+  /** Set when selecting the row expands its detail beneath it. */
+  expanded?: boolean
   onSelect: () => void
 }
 
@@ -35,10 +43,12 @@ export function EntryRow({
   apiLabel,
   title,
   subtitle,
+  indicators,
   badges,
   timestamp,
   duration,
   selected,
+  expanded,
   onSelect,
 }: EntryRowProps) {
   return (
@@ -56,6 +66,7 @@ export function EntryRow({
       }}
       role="button"
       tabIndex={0}
+      aria-expanded={expanded}
     >
       {statusNode}
       <div className="rtkq:flex rtkq:flex-1 rtkq:min-w-0 rtkq:items-baseline rtkq:gap-1.5">
@@ -77,6 +88,11 @@ export function EntryRow({
             {subtitle}
           </span>
         )}
+        {indicators && (
+          <span className="rtkq:inline-flex rtkq:shrink-0 rtkq:self-center">
+            {indicators}
+          </span>
+        )}
       </div>
       {apiLabel && (
         <span
@@ -94,7 +110,10 @@ export function EntryRow({
       {timestamp !== undefined && (
         <span
           className={clsx(
-            "rtkq:w-14 rtkq:shrink-0 rtkq:text-right rtkq:text-[10px] rtkq:tabular-nums",
+            // A minimum, not a fixed width: 12-hour locales add " PM", which
+            // would otherwise wrap. Every row uses the same format, so the
+            // column still lines up.
+            "rtkq:min-w-14 rtkq:shrink-0 rtkq:whitespace-nowrap rtkq:text-right rtkq:text-[10px] rtkq:tabular-nums",
             classes.textDimmed
           )}
         >

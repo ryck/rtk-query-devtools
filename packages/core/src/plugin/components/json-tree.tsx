@@ -2,6 +2,7 @@ import { clsx } from "clsx"
 import { Check, ChevronDown, ChevronRight, Copy, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { safeStringify } from "../format"
+import { getSearchTokens } from "../search"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 
 interface JsonTreeProps {
@@ -10,6 +11,19 @@ interface JsonTreeProps {
   label?: string
   depth?: number
   ancestors?: unknown[]
+  /**
+   * A lowercased search term. Matches are highlighted, and collections show
+   * only the children that match and open themselves to reveal them.
+   */
+  search?: string
+  /**
+   * Internal: false once an ancestor's own key matched, so its whole subtree
+   * shows. Matching `address` should reveal the address, not just the parts
+   * of it that also happen to contain "address".
+   */
+  filter?: boolean
+  /** Internal: false for array indices and Set positions, which never match. */
+  labelSearchable?: boolean
 }
 
 const DEFAULT_EXPAND_DEPTH = 1
@@ -28,6 +42,8 @@ interface Collection {
   openBracket: string
   closeBracket: string
   typeLabel?: string
+  /** Keys are positions (arrays, Sets), not names the user would search for. */
+  indexed?: boolean
 }
 
 function describeCollection(data: object): Collection {
@@ -48,6 +64,7 @@ function describeCollection(data: object): Collection {
       openBracket: "{",
       closeBracket: "}",
       typeLabel: `Set(${data.size})`,
+      indexed: true,
     }
   }
   if (Array.isArray(data)) {
@@ -55,6 +72,7 @@ function describeCollection(data: object): Collection {
       entries: data.map((v, i) => [String(i), v]),
       openBracket: "[",
       closeBracket: "]",
+      indexed: true,
     }
   }
   if (data instanceof Error) return describeError(data)
@@ -107,13 +125,18 @@ export function JsonTree({
   label,
   depth = 0,
   ancestors = NO_ANCESTORS,
+  search,
+  filter = true,
+  labelSearchable = true,
 }: JsonTreeProps) {
+  const labelTerm = labelSearchable ? search : undefined
   if (data !== null && typeof data === "object" && !isLeafObject(data)) {
     if (ancestors.includes(data)) {
       return (
         <TreeRow
           classes={classes}
           label={label}
+          labelTerm={labelTerm}
           valueNode={
             <Token classes={classes} kind="muted">
               [Circular]
@@ -123,26 +146,40 @@ export function JsonTree({
       )
     }
 
-    const { entries, openBracket, closeBracket, typeLabel } =
+    const { entries, openBracket, closeBracket, typeLabel, indexed } =
       describeCollection(data)
     const childAncestors = [...ancestors, data]
+    const filtering = search !== undefined && filter
+    const shown = filtering
+      ? entries.filter(
+          ([key, value]) =>
+            (!indexed && key.toLowerCase().includes(search)) ||
+            subtreeMatches(value, search)
+        )
+      : entries
 
     return (
       <CollapsibleNode
         classes={classes}
         label={label}
+        labelTerm={labelTerm}
         typeLabel={typeLabel}
         openBracket={openBracket}
         closeBracket={closeBracket}
         count={entries.length}
+        shownCount={filtering ? shown.length : undefined}
         depth={depth}
+        defaultExpanded={filtering && shown.length > 0 ? true : undefined}
         copyValue={data}
         renderChildren={() => (
           <EntryList
-            entries={entries}
+            entries={shown}
             classes={classes}
             depth={depth}
             ancestors={childAncestors}
+            search={search}
+            filter={filter}
+            indexed={indexed}
           />
         )}
       />
@@ -153,9 +190,16 @@ export function JsonTree({
     <TreeRow
       classes={classes}
       label={label}
-      valueNode={<PrimitiveToken classes={classes} value={data} />}
+      labelTerm={labelTerm}
+      valueNode={
+        <PrimitiveToken classes={classes} value={data} term={search} />
+      }
     />
   )
+}
+
+function subtreeMatches(value: unknown, term: string): boolean {
+  return getSearchTokens(value).some((t) => t.includes(term))
 }
 
 /**
@@ -167,11 +211,17 @@ function EntryList({
   classes,
   depth,
   ancestors,
+  search,
+  filter,
+  indexed,
 }: {
   entries: Array<[string, unknown]>
   classes: RtkQueryDevtoolsClasses
   depth: number
   ancestors: unknown[]
+  search?: string
+  filter?: boolean
+  indexed?: boolean
 }) {
   if (entries.length <= CHUNK_SIZE) {
     return (
@@ -184,6 +234,12 @@ function EntryList({
             label={key}
             depth={depth + 1}
             ancestors={ancestors}
+            search={search}
+            filter={
+              filter &&
+              !(search && !indexed && key.toLowerCase().includes(search))
+            }
+            labelSearchable={!indexed}
           />
         ))}
       </>
@@ -201,7 +257,14 @@ function EntryList({
         // The real end index, not `start + CHUNK_SIZE - 1`, because the final chunk is
         // usually partial, and labelling it with a range it doesn't contain is
         // a small lie the reader has to debug around.
-        label={`[${start}…${end - 1}]`}
+        //
+        // While searching, the slice is of *matching* entries, so positions in
+        // it mean nothing: label by the first and last keys it holds instead.
+        label={
+          search
+            ? `[${slice[0]?.[0]}…${slice.at(-1)?.[0]}]`
+            : `[${start}…${end - 1}]`
+        }
         typeLabel={undefined}
         openBracket=""
         closeBracket=""
@@ -215,6 +278,9 @@ function EntryList({
             classes={classes}
             depth={depth}
             ancestors={ancestors}
+            search={search}
+            filter={filter}
+            indexed={indexed}
           />
         )}
       />
@@ -226,27 +292,37 @@ function EntryList({
 function CollapsibleNode({
   classes,
   label,
+  labelTerm,
   typeLabel,
   openBracket,
   closeBracket,
   count,
+  shownCount,
   depth,
+  defaultExpanded,
   copyValue,
   renderChildren,
 }: {
   classes: RtkQueryDevtoolsClasses
   label: string | undefined
+  labelTerm?: string
   typeLabel: string | undefined
   openBracket: string
   closeBracket: string
   count: number
+  /** How many children a search left, when one is filtering them. */
+  shownCount?: number
   depth: number
+  /** Overrides the depth/size rule, as a search does to open matches. */
+  defaultExpanded?: boolean
   copyValue?: unknown
   renderChildren: () => ReactNode
 }) {
   const [expanded, setExpanded] = useState(
-    depth < DEFAULT_EXPAND_DEPTH && count <= AUTO_COLLAPSE_ENTRY_COUNT
+    defaultExpanded ??
+      (depth < DEFAULT_EXPAND_DEPTH && count <= AUTO_COLLAPSE_ENTRY_COUNT)
   )
+  const filtered = shownCount !== undefined && shownCount < count
 
   return (
     <div>
@@ -273,7 +349,9 @@ function CollapsibleNode({
             {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           </span>
           {label !== undefined && (
-            <span className={classes.json.key}>{label}:</span>
+            <span className={classes.json.key}>
+              <Highlight classes={classes} text={label} term={labelTerm} />:
+            </span>
           )}
           {typeLabel && <span className={classes.textMuted}>{typeLabel}</span>}
           <span className={classes.textDimmed}>
@@ -283,6 +361,7 @@ function CollapsibleNode({
           </span>
           {expanded && count > 0 && (
             <span className={classes.textMuted}>
+              {filtered ? `${shownCount} of ` : ""}
               {count} {count === 1 ? "item" : "items"}
             </span>
           )}
@@ -377,16 +456,20 @@ function CopyButton({
 function TreeRow({
   classes,
   label,
+  labelTerm,
   valueNode,
 }: {
   classes: RtkQueryDevtoolsClasses
   label: string | undefined
+  labelTerm?: string
   valueNode: ReactNode
 }) {
   return (
     <div className="rtkq:font-mono rtkq:text-xs rtkq:py-px rtkq:pl-3.5">
       {label !== undefined && (
-        <span className={classes.json.key}>{label}: </span>
+        <span className={classes.json.key}>
+          <Highlight classes={classes} text={label} term={labelTerm} />:{" "}
+        </span>
       )}
       {valueNode}
     </div>
@@ -396,44 +479,49 @@ function TreeRow({
 function PrimitiveToken({
   classes,
   value,
+  term,
 }: {
   classes: RtkQueryDevtoolsClasses
   value: unknown
+  term?: string
 }) {
+  const hl = (text: string) => (
+    <Highlight classes={classes} text={text} term={term} />
+  )
   if (value === undefined)
     return (
       <Token classes={classes} kind="muted">
-        undefined
+        {hl("undefined")}
       </Token>
     )
   if (value === null)
     return (
       <Token classes={classes} kind="muted">
-        null
+        {hl("null")}
       </Token>
     )
   if (typeof value === "string")
     return (
       <Token classes={classes} kind="string">
-        &quot;{value}&quot;
+        &quot;{hl(value)}&quot;
       </Token>
     )
   if (typeof value === "number")
     return (
       <Token classes={classes} kind="number">
-        {String(value)}
+        {hl(String(value))}
       </Token>
     )
   if (typeof value === "boolean")
     return (
       <Token classes={classes} kind="boolean">
-        {String(value)}
+        {hl(String(value))}
       </Token>
     )
   if (typeof value === "bigint")
     return (
       <Token classes={classes} kind="number">
-        {value.toString()}n
+        {hl(value.toString())}n
       </Token>
     )
   if (typeof value === "function") {
@@ -452,7 +540,7 @@ function PrimitiveToken({
   if (value instanceof Date)
     return (
       <Token classes={classes} kind="string">
-        {value.toISOString()}
+        {hl(value.toISOString())}
       </Token>
     )
   return (
@@ -472,4 +560,41 @@ function Token({
   children: ReactNode
 }) {
   return <span className={classes.json[kind]}>{children}</span>
+}
+
+/**
+ * Wraps each case-insensitive occurrence of `term` in a `<mark>`. Gives up on
+ * the rare string whose lowercase form is a different length (`İ`), since
+ * offsets found in one wouldn't line up with the other.
+ */
+function Highlight({
+  classes,
+  text,
+  term,
+}: {
+  classes: RtkQueryDevtoolsClasses
+  text: string
+  term: string | undefined
+}) {
+  if (!term) return text
+  const lower = text.toLowerCase()
+  if (lower.length !== text.length) return text
+  const parts: ReactNode[] = []
+  let from = 0
+  for (
+    let at = lower.indexOf(term);
+    at !== -1;
+    at = lower.indexOf(term, from)
+  ) {
+    if (at > from) parts.push(text.slice(from, at))
+    parts.push(
+      <mark key={at} className={classes.json.match}>
+        {text.slice(at, at + term.length)}
+      </mark>
+    )
+    from = at + term.length
+  }
+  if (parts.length === 0) return text
+  if (from < text.length) parts.push(text.slice(from))
+  return <>{parts}</>
 }

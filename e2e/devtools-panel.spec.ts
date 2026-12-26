@@ -52,6 +52,36 @@ test("search filters the query list by endpoint name", async ({ page }) => {
   await expect(entryRow(page, "listPosts")).toBeVisible()
 })
 
+test("the Data scope finds a query by what it holds, and carries into the detail", async ({
+  page,
+}) => {
+  await gotoApp(page)
+  await openDevtoolsShell(page)
+  await switchTab(page, "Queries")
+  await expect(entryRow(page, "listPosts")).toBeVisible()
+
+  // A post title lives only in the data, never in a key.
+  await page.getByPlaceholder("Search endpoint or args…").fill("post #2")
+  await expect(entryRow(page, "listPosts")).toBeHidden()
+
+  await page.getByRole("button", { name: "Search scope: Key" }).click()
+  await expect(entryRow(page, "listPosts").first()).toBeVisible()
+
+  await entryRow(page, "listPosts").first().click()
+  const explorerSearch = page.getByRole("searchbox", {
+    name: "Search keys and values",
+  })
+  await expect(explorerSearch).toHaveValue("post #2")
+  await expect(
+    page.locator("mark", { hasText: "Post #2" }).first()
+  ).toBeVisible()
+
+  // Escape clears the explorer search without closing anything.
+  await explorerSearch.press("Escape")
+  await expect(explorerSearch).toHaveValue("")
+  await expect(page.locator("mark")).toHaveCount(0)
+})
+
 test("status filter chips narrow the query list", async ({ page }) => {
   await gotoApp(page)
   await openDevtoolsShell(page)

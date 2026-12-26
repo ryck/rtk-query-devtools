@@ -130,3 +130,44 @@ describe("JsonTree", () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe("JsonTree search", () => {
+  const data = {
+    user: { name: "Ada", address: { city: "London", zip: "N1" } },
+    posts: [{ title: "Engines" }, { title: "Notes" }],
+    unrelated: "nothing here",
+  }
+
+  it("shows only matching paths, opening them, and marks the match", () => {
+    const { container } = render(
+      <JsonTree data={data} classes={classes} search="london" />
+    )
+    expect(screen.queryByText(/unrelated/)).toBeNull()
+    expect(screen.queryByText(/posts/)).toBeNull()
+    const marks = Array.from(container.querySelectorAll("mark"))
+    expect(marks.map((m) => m.textContent)).toEqual(["London"])
+  })
+
+  it("filters array items by content, without matching their indices", () => {
+    const { container } = render(
+      <JsonTree data={data} classes={classes} search="1" />
+    )
+    // Only the zip "N1" contains a 1; no post is kept for its index.
+    expect(screen.queryByText(/Engines/)).toBeNull()
+    expect(container.querySelector("mark")?.parentElement?.textContent).toBe(
+      '"N1"'
+    )
+  })
+
+  it("keeps the whole subtree when a key itself matches", () => {
+    render(<JsonTree data={data} classes={classes} search="address" />)
+    fireEvent.click(screen.getByRole("button", { name: /address/ }))
+    // `zip` doesn't contain "address", but it belongs to the matched key.
+    expect(screen.getByText(/zip/)).toBeTruthy()
+  })
+
+  it("reports how many of a collection's items matched", () => {
+    render(<JsonTree data={data} classes={classes} search="engines" />)
+    expect(screen.getByText("1 of 2 items")).toBeTruthy()
+  })
+})

@@ -5,7 +5,6 @@ import type { DevtoolsRegistry } from "../../registry"
 import type { EndpointType, TimelineEvent } from "../../types"
 import { ALL_APIS, buildApiOptions } from "../all-apis"
 import { formatDuration, formatTimestamp } from "../format"
-import { useDetailPanelWidth } from "../hooks/use-detail-panel-width"
 import {
   enumCodec,
   sortOrderCodec,
@@ -18,7 +17,6 @@ import { EmptyState } from "./empty-state"
 import { EntryDetail } from "./entry-detail"
 import { EntryRow } from "./entry-row"
 import { OutcomeBadge } from "./outcome-badge"
-import { ResizableDivider } from "./resizable-divider"
 import { TimelineStatsPanel } from "./timeline-stats"
 import type { SelectOption, SortOrder } from "./toolbar"
 import { Toolbar, ToolbarButton } from "./toolbar"
@@ -78,19 +76,52 @@ export function TimelineTab({
   const paused = registry.isTimelinePaused()
 
   const parentRef = useRef<HTMLDivElement>(null)
-  const {
-    width: detailPanelWidth,
-    resizeBy,
-    reset: resetWidth,
-  } = useDetailPanelWidth()
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 44,
+    // Rows are measured, not fixed: the selected one carries its detail.
+    getItemKey: (index) => sorted[index]?.id ?? index,
     overscan: 10,
   })
 
   const apiOptions: SelectOption[] = buildApiOptions(reducerPaths)
+
+  const detail = selected && (
+    <EntryDetail
+      classes={classes}
+      metaRows={[
+        { label: "Kind", value: KIND_LABEL[selected.kind] },
+        { label: "Request ID", value: selected.requestId },
+        {
+          label: "Started",
+          value: formatTimestamp(selected.startedTimeStamp),
+        },
+        {
+          label: "Settled",
+          value: formatTimestamp(selected.settledTimeStamp),
+        },
+        {
+          label: "Duration",
+          value: formatDuration(selected.durationMs),
+        },
+        {
+          label: "forceRefetch",
+          value: String(!!selected.forceRefetch),
+        },
+        {
+          label: "subscribe",
+          value: String(selected.subscribe !== false),
+        },
+      ]}
+      jsonSections={[
+        { label: "Arguments", value: selected.originalArgs },
+        ...(selected.error !== undefined
+          ? [{ label: "Error", value: selected.error }]
+          : []),
+      ]}
+    />
+  )
 
   return (
     <div className="rtkq:flex rtkq:h-full rtkq:flex-col">
@@ -111,15 +142,23 @@ export function TimelineTab({
           <>
             <ToolbarButton
               classes={classes}
+              iconOnly
               icon={paused ? Play : Pause}
+              title={
+                paused
+                  ? "Resume capturing requests"
+                  : "Pause capturing requests"
+              }
               onClick={() => registry.setTimelinePaused(!paused)}
             >
               {paused ? "Resume" : "Pause"}
             </ToolbarButton>
             <ToolbarButton
               classes={classes}
+              iconOnly
               icon={Trash2}
               variant="danger"
+              title="Clear the timeline"
               onClick={() => registry.clearTimeline()}
             >
               Clear
@@ -155,9 +194,12 @@ export function TimelineTab({
               {virtualizer.getVirtualItems().map((row) => {
                 const event = sorted[row.index]
                 if (!event) return null
+                const isSelected = event === selected
                 return (
                   <div
                     key={event.id}
+                    data-index={row.index}
+                    ref={virtualizer.measureElement}
                     style={{
                       position: "absolute",
                       top: 0,
@@ -170,68 +212,18 @@ export function TimelineTab({
                       classes={classes}
                       event={event}
                       showApi={isAllApis}
-                      selected={event.id === selectedId}
-                      onSelect={() => setSelectedId(event.id)}
+                      selected={isSelected}
+                      onSelect={() =>
+                        setSelectedId(isSelected ? undefined : event.id)
+                      }
                     />
+                    {isSelected && detail}
                   </div>
                 )
               })}
             </div>
           )}
         </div>
-
-        {selected && (
-          <>
-            <ResizableDivider
-              classes={classes}
-              onResize={resizeBy}
-              onReset={resetWidth}
-            />
-            <div
-              className="rtkq:shrink-0 rtkq:overflow-hidden"
-              style={{ width: detailPanelWidth }}
-            >
-              <EntryDetail
-                classes={classes}
-                heading={selected.endpointName}
-                statusNode={
-                  <OutcomeBadge outcome={selected.outcome} classes={classes} />
-                }
-                metaRows={[
-                  { label: "Kind", value: KIND_LABEL[selected.kind] },
-                  { label: "Request ID", value: selected.requestId },
-                  {
-                    label: "Started",
-                    value: formatTimestamp(selected.startedTimeStamp),
-                  },
-                  {
-                    label: "Settled",
-                    value: formatTimestamp(selected.settledTimeStamp),
-                  },
-                  {
-                    label: "Duration",
-                    value: formatDuration(selected.durationMs),
-                  },
-                  {
-                    label: "forceRefetch",
-                    value: String(!!selected.forceRefetch),
-                  },
-                  {
-                    label: "subscribe",
-                    value: String(selected.subscribe !== false),
-                  },
-                ]}
-                onClose={() => setSelectedId(undefined)}
-                jsonSections={[
-                  { label: "Arguments", value: selected.originalArgs },
-                  ...(selected.error !== undefined
-                    ? [{ label: "Error", value: selected.error }]
-                    : []),
-                ]}
-              />
-            </div>
-          </>
-        )}
       </div>
     </div>
   )
@@ -254,6 +246,7 @@ function TimelineRow({
     <EntryRow
       classes={classes}
       selected={selected}
+      expanded={selected}
       onSelect={onSelect}
       statusNode={<OutcomeBadge outcome={event.outcome} classes={classes} />}
       apiLabel={showApi ? event.reducerPath : undefined}

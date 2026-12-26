@@ -10,7 +10,7 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react"
-import { useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import {
   invalidateTags,
   refetch,
@@ -39,8 +39,14 @@ import {
   sortOrderCodec,
   usePersistentState,
 } from "../hooks/use-persistent-state"
-import { useDetailPanelWidth } from "../hooks/use-detail-panel-width"
-import { createSearchMatcher, SEARCH_MODES, type SearchMode } from "../search"
+import {
+  createSearchMatcher,
+  getSearchTokens,
+  SEARCH_MODES,
+  SEARCH_SCOPES,
+  type SearchMode,
+  type SearchScope,
+} from "../search"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 import { ApiHealthPanel } from "./api-health"
 import { EmptyState } from "./empty-state"
@@ -48,7 +54,6 @@ import { EntryDetail } from "./entry-detail"
 import { EntryEvents } from "./entry-events"
 import { EntryRow } from "./entry-row"
 import { PollingPill, StatusBadge } from "./status-badge"
-import { ResizableDivider } from "./resizable-divider"
 import { Toolbar, ToolbarButton } from "./toolbar"
 import type { SelectOption, SortOrder } from "./toolbar"
 
@@ -94,6 +99,21 @@ export interface QueriesTabProps {
   apiHealth: ApiHealth[]
 }
 
+/** A collapsed row; expanded ones are measured. */
+const ROW_HEIGHT = 46
+
+const SEARCH_PLACEHOLDERS: Record<SearchScope, string> = {
+  key: "Search endpoint or args…",
+  data: "Search data or error…",
+  all: "Search endpoint, args, data or error…",
+}
+
+const SEARCH_SCOPE_DESCRIPTIONS: Record<SearchScope, string> = {
+  key: "Filter queries by endpoint or args",
+  data: "Filter queries by data or error",
+  all: "Filter queries by endpoint, args, data or error",
+}
+
 export function QueriesTab({
   classes,
   registry,
@@ -124,17 +144,28 @@ export function QueriesTab({
     "fuzzy",
     enumCodec(SEARCH_MODES)
   )
+  const [searchScope, setSearchScope] = usePersistentState<SearchScope>(
+    "queries.searchScope",
+    "key",
+    enumCodec(SEARCH_SCOPES)
+  )
 
   // Memoized so a regex is compiled once per query change, not once per row.
   const matcher = useMemo(
     () => createSearchMatcher(search, searchMode),
     [search, searchMode]
   )
-  const searched = useMemo(
-    () =>
-      entries.filter((e) => matcher.matches(e.endpointName, e.queryCacheKey)),
-    [entries, matcher]
-  )
+  const searched = useMemo(() => {
+    if (matcher.empty) return entries
+    return entries.filter(
+      (e) =>
+        (searchScope !== "data" &&
+          matcher.matches(e.endpointName, e.queryCacheKey)) ||
+        (searchScope !== "key" &&
+          (matcher.matchesTokens(getSearchTokens(e.data)) ||
+            matcher.matchesTokens(getSearchTokens(e.error))))
+    )
+  }, [entries, matcher, searchScope])
 
   const filtered = useMemo(() => {
     if (activeStatuses.size === 0) return searched
@@ -160,17 +191,41 @@ export function QueriesTab({
     : []
 
   const parentRef = useRef<HTMLDivElement>(null)
-  const {
-    width: detailPanelWidth,
-    resizeBy,
-    reset: resetWidth,
-  } = useDetailPanelWidth()
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 46,
+    estimateSize: () => ROW_HEIGHT,
+    // Rows are measured, not fixed: the selected one carries its detail.
+    getItemKey: (index) => sorted[index]?.queryCacheKey ?? index,
     overscan: 10,
   })
+
+  // A selection can arrive from another tab (a tag's query, say) for a row
+  // that's scrolled out of view. Keyed on the selection alone, so the list
+  // doesn't jump back to it every time the cache updates. The list is read
+  // through a ref, updated in an effect declared first rather than during
+  // render (see usePersistentState for why).
+  const sortedRef = useRef(sorted)
+  useEffect(() => {
+    sortedRef.current = sorted
+  })
+  useEffect(() => {
+    const index = sortedRef.current.findIndex(
+      (e) => e.queryCacheKey === selectedKey
+    )
+    const scroller = parentRef.current
+    const item = virtualizer.measurementsCache[index]
+    if (!scroller || !item) return
+    // Only when the row itself is out of view, and then to the top. Not
+    // `align: "auto"`: an expanded row is usually taller than the viewport,
+    // and "auto" would line up its bottom, scrolling the row's own header
+    // out of sight.
+    const top = scroller.scrollTop
+    const rowVisible =
+      item.start >= top &&
+      item.start + ROW_HEIGHT <= top + scroller.clientHeight
+    if (!rowVisible) virtualizer.scrollToIndex(index, { align: "start" })
+  }, [selectedKey, virtualizer])
 
   const apiOptions: SelectOption[] = buildApiOptions(reducerPaths)
   const isAllApis = activeApi === ALL_APIS
@@ -181,7 +236,10 @@ export function QueriesTab({
         classes={classes}
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search endpoint or args…"
+        searchPlaceholder={SEARCH_PLACEHOLDERS[searchScope]}
+        searchScope={searchScope}
+        onSearchScopeChange={setSearchScope}
+        searchScopeDescriptions={SEARCH_SCOPE_DESCRIPTIONS}
         apiOptions={apiOptions}
         activeApi={activeApi}
         onApiChange={onApiChange}
@@ -203,6 +261,7 @@ export function QueriesTab({
           <>
             <ToolbarButton
               classes={classes}
+              iconOnly
               icon={environment.online ? Wifi : WifiOff}
               variant={environment.online ? "default" : "warning"}
               pressed={!environment.online}
@@ -217,6 +276,7 @@ export function QueriesTab({
             </ToolbarButton>
             <ToolbarButton
               classes={classes}
+              iconOnly
               icon={environment.focused ? Eye : EyeOff}
               variant={environment.focused ? "default" : "warning"}
               pressed={!environment.focused}
@@ -231,6 +291,7 @@ export function QueriesTab({
             </ToolbarButton>
             <ToolbarButton
               classes={classes}
+              iconOnly
               icon={RotateCcw}
               variant="danger"
               title={
@@ -281,9 +342,12 @@ export function QueriesTab({
               {virtualizer.getVirtualItems().map((row) => {
                 const entry = sorted[row.index]
                 if (!entry) return null
+                const isSelected = entry === selected
                 return (
                   <div
                     key={entry.queryCacheKey}
+                    data-index={row.index}
+                    ref={virtualizer.measureElement}
                     style={{
                       position: "absolute",
                       top: 0,
@@ -296,38 +360,34 @@ export function QueriesTab({
                       classes={classes}
                       entry={entry}
                       showApi={isAllApis}
-                      selected={entry.queryCacheKey === selectedKey}
-                      onSelect={() => onSelectKey(entry.queryCacheKey)}
+                      selected={isSelected}
+                      onSelect={() =>
+                        onSelectKey(
+                          isSelected ? undefined : entry.queryCacheKey
+                        )
+                      }
                     />
+                    {isSelected && (
+                      <QueryDetail
+                        classes={classes}
+                        registry={registry}
+                        entry={entry}
+                        events={eventsForSelected}
+                        onSelectTag={onSelectTag}
+                        onRemoved={() => onSelectKey(undefined)}
+                        initialSearch={
+                          searchScope !== "key" && searchMode === "fuzzy"
+                            ? search
+                            : undefined
+                        }
+                      />
+                    )}
                   </div>
                 )
               })}
             </div>
           )}
         </div>
-
-        {selected && (
-          <>
-            <ResizableDivider
-              classes={classes}
-              onResize={resizeBy}
-              onReset={resetWidth}
-            />
-            <div
-              className="rtkq:shrink-0 rtkq:overflow-hidden"
-              style={{ width: detailPanelWidth }}
-            >
-              <QueryDetail
-                classes={classes}
-                registry={registry}
-                entry={selected}
-                events={eventsForSelected}
-                onSelectTag={onSelectTag}
-                onRemoved={() => onSelectKey(undefined)}
-              />
-            </div>
-          </>
-        )}
       </div>
     </div>
   )
@@ -355,6 +415,7 @@ function QueryRow({
     <EntryRow
       classes={classes}
       selected={selected}
+      expanded={selected}
       onSelect={onSelect}
       statusNode={
         <StatusBadge status={entry.derivedStatus} classes={classes} />
@@ -362,13 +423,16 @@ function QueryRow({
       apiLabel={showApi ? entry.reducerPath : undefined}
       title={entry.endpointName}
       subtitle={formatQueryCacheKey(entry.queryCacheKey, entry.originalArgs)}
+      indicators={entry.isPolling && <PollingPill classes={classes} />}
       badges={
-        <div className="rtkq:flex rtkq:items-center rtkq:gap-1.5 rtkq:shrink-0">
-          {entry.isPolling && <PollingPill classes={classes} />}
-          <span className={clsx("rtkq:text-[10px]", classes.textMuted)}>
-            {entry.subscriberCount} subs
-          </span>
-        </div>
+        <span
+          className={clsx(
+            "rtkq:min-w-12 rtkq:shrink-0 rtkq:text-right rtkq:text-[10px] rtkq:whitespace-nowrap rtkq:tabular-nums",
+            classes.textMuted
+          )}
+        >
+          {entry.subscriberCount} subs
+        </span>
       }
       timestamp={formatTimestamp(entry.fulfilledTimeStamp)}
       duration={formatDuration(durationMs)}
@@ -383,6 +447,7 @@ function QueryDetail({
   events,
   onSelectTag,
   onRemoved,
+  initialSearch,
 }: {
   classes: RtkQueryDevtoolsClasses
   registry: DevtoolsRegistry
@@ -390,18 +455,25 @@ function QueryDetail({
   events: TimelineEvent[]
   onSelectTag: (tag: TagDescription) => void
   onRemoved: () => void
+  initialSearch?: string
 }) {
   const canRefetch = !!registry.getApi(entry.reducerPath)
   return (
     <EntryDetail
       classes={classes}
-      heading={formatQueryCacheKey(entry.queryCacheKey, entry.originalArgs)}
-      statusNode={
-        <StatusBadge status={entry.derivedStatus} classes={classes} />
-      }
+      searchKey={entry.queryCacheKey}
+      initialSearch={initialSearch}
       metaRows={[
         { label: "Endpoint", value: entry.endpointName },
         { label: "Type", value: entry.type },
+        {
+          label: "Cache key",
+          value: (
+            <span className="rtkq:font-mono rtkq:break-all">
+              {formatQueryCacheKey(entry.queryCacheKey, entry.originalArgs)}
+            </span>
+          ),
+        },
         {
           label: "Subscribers",
           value: `${entry.subscriberCount} (may lag up to 500ms)`,
@@ -432,7 +504,6 @@ function QueryDetail({
       tags={entry.providedTags}
       onTagClick={onSelectTag}
       extra={<EntryEvents events={events} classes={classes} />}
-      onClose={onRemoved}
       jsonSections={[
         { label: "Arguments", value: entry.originalArgs },
         { label: "Data", value: entry.data },
@@ -470,6 +541,7 @@ function QueryDetail({
             <ToolbarButton
               classes={classes}
               icon={RotateCw}
+              variant="warning"
               onClick={() =>
                 invalidateTags(registry, entry.reducerPath, entry.providedTags)
               }

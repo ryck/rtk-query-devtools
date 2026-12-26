@@ -25,7 +25,12 @@ test("Refetch triggers a new request for the selected entry", async ({
   await switchTab(page, "Timeline")
   const before = await timelineEntryCount(page, "listPosts")
   await switchTab(page, "Queries")
-  await entryRow(page, "listPosts").click()
+  // The selection survives the tab switch, so the row is still expanded;
+  // clicking it again would collapse it.
+  await expect(entryRow(page, "listPosts").first()).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  )
 
   await page.getByRole("button", { name: "Refetch" }).click()
 
@@ -86,4 +91,21 @@ test("Remove drops the entry from the Mutations list", async ({ page }) => {
   await page.getByRole("button", { name: "Remove" }).click()
 
   await expect(entryRow(page, "addPost")).toBeHidden()
+})
+
+test("clicking a row expands its detail beneath it, and clicking again collapses it", async ({
+  page,
+}) => {
+  await gotoApp(page)
+  await openDevtoolsShell(page)
+  await switchTab(page, "Queries")
+
+  const row = entryRow(page, "listPosts").first()
+  await row.click()
+  await expect(row).toHaveAttribute("aria-expanded", "true")
+  await expect(page.getByText("Cache key", { exact: true })).toBeVisible()
+
+  await row.click()
+  await expect(row).toHaveAttribute("aria-expanded", "false")
+  await expect(page.getByText("Cache key", { exact: true })).toBeHidden()
 })

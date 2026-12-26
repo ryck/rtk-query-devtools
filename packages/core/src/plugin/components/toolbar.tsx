@@ -1,7 +1,7 @@
 import { clsx } from "clsx"
-import { ArrowDown, ArrowUp, Search } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronDown, Search } from "lucide-react"
 import type { ComponentType, ReactNode } from "react"
-import type { SearchMode } from "../search"
+import type { SearchMode, SearchScope } from "../search"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 
 export interface SelectOption {
@@ -26,10 +26,26 @@ export interface ToolbarProps {
   onSearchModeChange?: (mode: SearchMode) => void
   /** Marks the regex toggle as errored when the pattern doesn't compile. */
   searchInvalid?: boolean
+  searchScope?: SearchScope
+  onSearchScopeChange?: (scope: SearchScope) => void
+  /** What each scope searches, for the toggle's accessible name. */
+  searchScopeDescriptions?: Record<SearchScope, string>
   apiOptions?: SelectOption[]
   activeApi?: string
   onApiChange?: (value: string) => void
   actions?: ReactNode
+}
+
+const SCOPE_LABELS: Record<SearchScope, string> = {
+  key: "Key",
+  data: "Data",
+  all: "All",
+}
+
+const SCOPE_CYCLE: Record<SearchScope, SearchScope> = {
+  key: "data",
+  data: "all",
+  all: "key",
 }
 
 export function Toolbar({
@@ -45,11 +61,16 @@ export function Toolbar({
   searchMode = "fuzzy",
   onSearchModeChange,
   searchInvalid,
+  searchScope = "key",
+  onSearchScopeChange,
+  searchScopeDescriptions,
   apiOptions,
   activeApi,
   onApiChange,
   actions,
 }: ToolbarProps) {
+  const nextScope = SCOPE_CYCLE[searchScope]
+  const scopeDescription = searchScopeDescriptions?.[searchScope]
   return (
     <div
       className={clsx(
@@ -57,7 +78,7 @@ export function Toolbar({
         classes.border
       )}
     >
-      <div className="rtkq:relative rtkq:flex-1 rtkq:min-w-[120px]">
+      <div className="rtkq:relative rtkq:min-w-[120px] rtkq:max-w-80 rtkq:flex-1">
         <Search
           size={13}
           className={clsx(
@@ -70,14 +91,34 @@ export function Toolbar({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder ?? "Search…"}
+          aria-label={scopeDescription ?? searchPlaceholder ?? "Search"}
           className={clsx(
             "rtkq:w-full rtkq:box-border rtkq:py-1 rtkq:pl-6 rtkq:rounded-md rtkq:border rtkq:text-xs rtkq:outline-none",
-            onSearchModeChange ? "rtkq:pr-8" : "rtkq:pr-2",
+            onSearchScopeChange
+              ? "rtkq:pr-[4.5rem]"
+              : onSearchModeChange
+                ? "rtkq:pr-8"
+                : "rtkq:pr-2",
             classes.surface,
             searchInvalid ? classes.dangerBorder : classes.borderInput,
             classes.textPrimary
           )}
         />
+        {onSearchScopeChange && (
+          <button
+            type="button"
+            onClick={() => onSearchScopeChange(nextScope)}
+            aria-label={`Search scope: ${SCOPE_LABELS[searchScope]}`}
+            title={`${scopeDescription ?? `Searching ${SCOPE_LABELS[searchScope]}`}. Click to search ${SCOPE_LABELS[nextScope].toLowerCase()}.`}
+            className={clsx(
+              "rtkq:absolute rtkq:top-1/2 rtkq:-translate-y-1/2 rtkq:cursor-pointer rtkq:rounded rtkq:border-0 rtkq:bg-transparent rtkq:px-1 rtkq:text-[10px] rtkq:font-semibold",
+              onSearchModeChange ? "rtkq:right-7" : "rtkq:right-1.5",
+              searchScope === "key" ? classes.textDimmed : classes.accent
+            )}
+          >
+            {SCOPE_LABELS[searchScope]}
+          </button>
+        )}
         {onSearchModeChange && (
           <button
             type="button"
@@ -112,41 +153,23 @@ export function Toolbar({
       </div>
 
       {apiOptions && apiOptions.length > 1 && onApiChange && (
-        <select
+        <ToolbarSelect
+          classes={classes}
+          label="API"
           value={activeApi}
-          onChange={(e) => onApiChange(e.target.value)}
-          className={clsx(
-            "rtkq:py-1 rtkq:px-2 rtkq:rounded-md rtkq:border rtkq:text-xs",
-            classes.surface,
-            classes.borderInput,
-            classes.textPrimary
-          )}
-        >
-          {apiOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={apiOptions}
+          onChange={onApiChange}
+        />
       )}
 
       {sortOptions && sortOptions.length > 0 && onSortChange && (
-        <select
+        <ToolbarSelect
+          classes={classes}
+          label="Sort by"
           value={sortValue}
-          onChange={(e) => onSortChange(e.target.value)}
-          className={clsx(
-            "rtkq:py-1 rtkq:px-2 rtkq:rounded-md rtkq:border rtkq:text-xs",
-            classes.surface,
-            classes.borderInput,
-            classes.textPrimary
-          )}
-        >
-          {sortOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={sortOptions}
+          onChange={onSortChange}
+        />
       )}
 
       {onSortOrderChange && (
@@ -159,13 +182,18 @@ export function Toolbar({
           }
           title={sortOrder === 1 ? "Sorting ascending" : "Sorting descending"}
           className={clsx(
-            "rtkq:inline-flex rtkq:cursor-pointer rtkq:items-center rtkq:gap-1 rtkq:rounded-md rtkq:border rtkq:bg-transparent rtkq:px-2 rtkq:py-1 rtkq:text-xs",
+            "rtkq:inline-flex rtkq:cursor-pointer rtkq:items-center rtkq:gap-1.5 rtkq:rounded-md rtkq:border rtkq:bg-transparent rtkq:px-2 rtkq:py-1 rtkq:text-xs",
             classes.borderInput,
             classes.textPrimary
           )}
         >
-          {sortOrder === 1 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
           {sortOrder === 1 ? "Asc" : "Desc"}
+          {/* Trailing and muted, like the selects' chevrons beside it. */}
+          {sortOrder === 1 ? (
+            <ArrowUp size={12} className={classes.textMuted} />
+          ) : (
+            <ArrowDown size={12} className={classes.textMuted} />
+          )}
         </button>
       )}
 
@@ -185,6 +213,7 @@ export function ToolbarButton({
   disabled,
   pressed,
   title,
+  iconOnly,
 }: {
   classes: RtkQueryDevtoolsClasses
   onClick: () => void
@@ -195,6 +224,12 @@ export function ToolbarButton({
   /** Renders the button as a toggle, exposing `aria-pressed`. */
   pressed?: boolean
   title?: string
+  /**
+   * Shows just the icon. `children` stays as screen-reader text, so the
+   * button keeps its accessible name, and `title` gives sighted users the
+   * same thing on hover.
+   */
+  iconOnly?: boolean
 }) {
   // Only the icon carries the variant's colour (accent/danger/warning/success)
   // — the button's own border and label text always stay neutral, so a row
@@ -217,7 +252,10 @@ export function ToolbarButton({
       aria-pressed={pressed}
       title={title}
       className={clsx(
-        "rtkq:inline-flex rtkq:items-center rtkq:gap-1 rtkq:px-2 rtkq:py-1 rtkq:rounded-md rtkq:border rtkq:bg-transparent rtkq:text-[10px] rtkq:font-semibold rtkq:whitespace-nowrap",
+        iconOnly
+          ? "rtkq:size-6 rtkq:justify-center"
+          : "rtkq:gap-1 rtkq:px-2 rtkq:py-1",
+        "rtkq:inline-flex rtkq:items-center rtkq:rounded-md rtkq:border rtkq:bg-transparent rtkq:text-[10px] rtkq:font-semibold rtkq:whitespace-nowrap",
         classes.borderInput,
         disabled
           ? clsx(classes.textDimmed, "rtkq:cursor-not-allowed")
@@ -225,7 +263,56 @@ export function ToolbarButton({
       )}
     >
       {Icon && <Icon size={12} className={iconColorClasses} />}
-      {children}
+      {iconOnly ? <span className="rtkq:sr-only">{children}</span> : children}
     </button>
+  )
+}
+
+/**
+ * A native `<select>`, kept for its keyboard and screen-reader behaviour, with
+ * the platform's arrow swapped for the same chevron the rest of the panel
+ * uses. Native arrows differ per OS and ignore the theme's text colour.
+ */
+function ToolbarSelect({
+  classes,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  classes: RtkQueryDevtoolsClasses
+  label: string
+  value: string | undefined
+  options: SelectOption[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <div className="rtkq:relative rtkq:inline-flex rtkq:shrink-0">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        className={clsx(
+          "rtkq:cursor-pointer rtkq:appearance-none rtkq:rounded-md rtkq:border rtkq:py-1 rtkq:pr-6 rtkq:pl-2 rtkq:text-xs rtkq:outline-none",
+          classes.surface,
+          classes.borderInput,
+          classes.textPrimary
+        )}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        size={12}
+        aria-hidden
+        className={clsx(
+          "rtkq:pointer-events-none rtkq:absolute rtkq:right-1.5 rtkq:top-1/2 rtkq:-translate-y-1/2",
+          classes.textMuted
+        )}
+      />
+    </div>
   )
 }
