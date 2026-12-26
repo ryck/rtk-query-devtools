@@ -34,7 +34,7 @@
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-redux": "^9.3.2",
+    "react-redux": "^9.3.3",
     "rtk-query-devtools": "workspace:*",
     "shadcn": "^4.24.1",
     "shiki": "^4.8.2",
