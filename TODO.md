@@ -29,83 +29,44 @@ A second benchmark, against `@redux-devtools/rtk-query-monitor` (the RTK-native 
 
 ---
 
-## Phase 4: Cache editing & state simulation (parked)
+## Phase 4: Cache editing (parked)
 
 The highest-value remaining work, and the deepest internals coupling in the package.
 
 **This reverses a v1 decision.** `PLAN.md` records "**No cache editing**" as settled. That was
 right for v1; revisit deliberately, not by accident.
 
-### Verified feasibility
+- **`api.util` has what's needed:** `updateQueryData`, `upsertQueryData`, `patchQueryData`
+  exist at runtime. `RtkQueryApiLike.util` (types.ts) already exists, with only
+  `selectInvalidatedBy`; widen it the same way, every member optional at runtime, and disable
+  the control with an explanatory tooltip when `apis` wasn't passed.
+- **Editing** (`json-tree.tsx`, `entry-detail.tsx`): inline edit for string/number/boolean
+  leaves and delete for collection members via `updateQueryData`; a bulk JSON editor toggled
+  by a pencil icon (TanStack swaps its heading "Data Explorer" ↔ "Data Editor"), with
+  `Cancel`/`Save` and an `Invalid Value` parse error. Gate to `type === "query"`, since infinite
+  queries' `{pages, pageParams}` needs its own UX and is explicitly out of scope.
+- Report failures through the notices (`useActionReporter` in `plugin/notices.tsx`), and test
+  against a real store, as `simulation.test.ts` does.
 
-- **`api.util` has everything needed:** `updateQueryData`, `upsertQueryData`, `patchQueryData`,
-  `prefetch`, `selectInvalidatedBy` all exist at runtime
-  (`@reduxjs/toolkit/dist/query/index.d.ts:1031-1144`). The only thing hiding them is our own
-  deliberately-narrow `RtkQueryApiLike` (`packages/core/src/types.ts:80-93`).
-- **Trigger Error is dispatchable.** The `queryThunk.rejected` reducer sets `status`/`error`
-  only when `substate.requestId === action.meta.requestId` and `meta.condition` is falsy
-  (`dist/query/cjs/rtk-query.development.cjs:1482-1498`). We already carry `requestId` on
-  `QueryEntry` (`types.ts:22`), so a faked rejected action works, but it must be
-  test-guarded, being a deeper coupling than the four slice actions `actions.ts` already uses.
+**Done in 0.7.0**, from the old Phase 4: state simulation (`simulate` / `restoreSimulation` in
+actions.ts, the RTK coupling documented in `simulation.ts`), and action failures surfaced as
+notices. Two things differ from the original plan, both found by testing against a real
+store:
 
-### Work
+- A simulated _loading_ request has to be **ended**, not just replaced by Restore's refetch:
+  RTK skips new requests for a pending entry, and its middleware counts the fake request as
+  running, which stalls `invalidationBehavior: "delayed"` for the whole store.
+- Simulation needs `apis`, since Restore is a refetch.
 
-1. **Widen `RtkQueryApiLike`** with an optional `util`, keeping the existing structural-typing
-   escape valve and extending (not replacing) the comment explaining why it's narrow:
-
-   ```ts
-   util?: {
-     updateQueryData?: (endpointName: any, args: any, updater: (draft: any) => void) => unknown;
-     upsertQueryData?: (endpointName: any, args: any, value: any) => unknown;
-     selectInvalidatedBy?: (state: any, tags: any) => Array<{ endpointName: string; originalArgs: any; queryCacheKey: string }>;
-     prefetch?: (endpointName: any, args: any, options?: Record<string, unknown>) => unknown;
-   };
-   ```
-
-   Treat every member as optional **at runtime**, following the existing Refetch pattern:
-   disabled control + explanatory tooltip when `apis` wasn't passed. Never throw.
-
-2. **Editing** (`json-tree.tsx`, `entry-detail.tsx`): inline edit for string/number/boolean
-   leaves and delete for collection members via `updateQueryData`; a bulk JSON editor toggled
-   by a pencil icon (TanStack swaps its heading "Data Explorer" ↔ "Data Editor"), with
-   `Cancel`/`Save` and an `Invalid Value` parse error. Gate to `type === "query"`, since infinite
-   queries' `{pages, pageParams}` needs its own UX and is explicitly out of scope.
-
-3. **State simulation** (`actions.ts`): `triggerError(registry, entry, error?)` dispatching
-   `${reducerPath}/executeQuery/rejected` with
-   `meta: { condition: false, arg: { queryCacheKey }, requestId: entry.requestId }`; a
-   `pending` analogue for `triggerLoading`. Both require `entry.requestId` to be set (the
-   query must have run at least once); disable otherwise. "Restore" for both is just the
-   existing Refetch; label the buttons accordingly rather than building a separate path.
-   Optionally support an `errorTypes` plugin option (`{ name, initializer }[]`, matching
-   TanStack's `DevtoolsErrorType`) surfaced as a dropdown.
-
-4. **Surface action failures.** `refetch()` returns a `RefetchResult` that
-   `queries-tab.tsx:344` currently discards. There is no way for any action to report a
-   failure to the user. Introduce a small shared result/toast surface as part of this phase.
-
-5. **Tests are mandatory here.** Extend `actions.test.ts` against a real
-   `configureStore` + `createApi`, asserting the resulting substate, so an RTK rename fails
-   CI rather than silently no-op'ing in users' apps. That's the guard the existing four
-   actions already have.
+Not done: TanStack's `errorTypes` option (`{ name, initializer }[]`, a dropdown of error
+values to simulate). `simulate()` already takes the error value, so it's UI only.
 
 ---
 
-## Phase 5: Deepen our differentiators (not started)
+## Phase 5: Deepen our differentiators (done in 0.7.0)
 
-TanStack Query's panel has no Tags tab, no Timeline tab, no multi-API selector and no list
-virtualization. These are ours to widen rather than catch up on.
-
-1. **Timeline row actions** (`timeline-tab.tsx`): the detail pane is entirely read-only.
-   Add **Replay** (refetch with the recorded `originalArgs`), **Jump to query** (reuse
-   `navigateToQuery`, `rtk-query-devtools-plugin.tsx:111`), and **Copy**.
-   _Unblocked:_ `TimelineEvent` now carries `queryCacheKey`, so a timeline event can be
-   mapped back to its cache entry directly.
-2. **Exact tag → query resolution** (`tags-tab.tsx`): use `api.util.selectInvalidatedBy` when
-   `apis` is available, falling back to today's `provided` read. Depends on the Phase 4 type
-   widening.
-3. **Virtualize the Tags tab.** The only tab still using a plain `.map()`
-   (`tags-tab.tsx:89`).
+Timeline row actions (Replay, Query, Copy), exact tag → query resolution through
+`selectInvalidatedBy` (`selectInvalidatedBy` in selectors.ts), and a virtualized Tags tab.
 
 ---
 

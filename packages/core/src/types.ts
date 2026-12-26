@@ -83,11 +83,15 @@ export interface TimelineEvent {
 /**
  * The minimal surface of an RTK Query `api` object this package relies on.
  * Deliberately narrow: `endpoints[name].initiate` is the only thing we
- * actually call (for Refetch; see actions.ts). Every other cache-mutating
- * action (reset/remove/invalidate) is constructible from `reducerPath` alone
- * as a plain action object, so this doesn't need `api.util.*` at all, which
- * sidesteps the version-specific generic types those methods carry on a
- * real `Api<...>` instance (tag-type unions, readonly-vs-mutable arrays).
+ * actually call to change the cache (for Refetch; see actions.ts). Every other
+ * cache-mutating action (reset/remove/invalidate) is constructible from
+ * `reducerPath` alone as a plain action object, which sidesteps the
+ * version-specific generic types `api.util.*` methods carry on a real
+ * `Api<...>` instance (tag-type unions, readonly-vs-mutable arrays).
+ *
+ * The one `util` member is a read: `selectInvalidatedBy`, so the Tags tab
+ * shows exactly what RTK itself would invalidate. It's optional, and typed
+ * with the same `any` escape valve as `initiate`, for the same reason.
  */
 export interface RtkQueryApiLike {
   reducerPath: string
@@ -102,11 +106,38 @@ export interface RtkQueryApiLike {
       initiate?: (arg: any, options?: Record<string, unknown>) => unknown
     }
   >
+  util?: {
+    selectInvalidatedBy?: (
+      state: any,
+      tags: any
+    ) => ReadonlyArray<{ queryCacheKey: string }>
+  }
 }
 
+/** How a request the panel started ended. */
+export type RequestOutcome = { ok: true } | { ok: false; error: unknown }
+
 export type RefetchResult =
-  | { ok: true }
+  | {
+      ok: true
+      /** Settles when the request does. Never rejects. */
+      settled: Promise<RequestOutcome>
+    }
   | { ok: false; reason: "api-not-registered" }
+
+/** A state forced onto a query from the panel, until it's restored. */
+export type SimulationKind = "error" | "loading"
+
+export type SimulationResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason:
+        | "api-not-registered"
+        | "not-settled"
+        | "already-simulated"
+        | "not-found"
+    }
 
 export interface RtkQueryDevtoolsOptions {
   /** RTK Query api instances to register for Refetch support. Optional. */

@@ -3,12 +3,13 @@ import {
   CheckCircle2,
   CircleDashed,
   CircleSlash,
+  FlaskConical,
   Loader2,
   RefreshCw,
   XCircle,
 } from "lucide-react"
 import type { ComponentType, CSSProperties } from "react"
-import type { DerivedQueryStatus } from "../../types"
+import type { DerivedQueryStatus, SimulationKind } from "../../types"
 import { SPIN_ANIMATION_NAME } from "../spin-keyframes"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 
@@ -92,6 +93,24 @@ export function PollingPill({ classes }: { classes: RtkQueryDevtoolsClasses }) {
       icon={RefreshCw}
       label="This entry has an active poll subscription"
       palette={classes.polling}
+    />
+  )
+}
+
+/** Marks an entry whose state the panel is forcing, so it's never mistaken for real. */
+export function SimulatedPill({
+  classes,
+  kind,
+}: {
+  classes: RtkQueryDevtoolsClasses
+  kind: SimulationKind
+}) {
+  return (
+    <IconBadge
+      icon={FlaskConical}
+      label={`Simulated ${kind === "error" ? "error" : "loading state"}; restore it from the entry's detail`}
+      // Amber, like the other controls that put the panel in a not-real state.
+      palette={classes.status.uninitialized.badge}
     />
   )
 }

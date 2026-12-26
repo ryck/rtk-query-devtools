@@ -1,8 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { clsx } from "clsx"
 import {
+  CircleAlert,
   Eye,
   EyeOff,
+  Loader2,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -16,14 +18,18 @@ import {
   refetch,
   removeQueryEntry,
   resetApiState,
+  restoreSimulation,
   setFocused,
   setOnline,
+  simulate,
 } from "../../actions"
 import type { DevtoolsRegistry } from "../../registry"
 import type { ApiHealth } from "../../selectors"
 import type {
   DerivedQueryStatus,
   QueryEntry,
+  SimulationKind,
+  SimulationResult,
   TagDescription,
   TimelineEvent,
 } from "../../types"
@@ -47,15 +53,28 @@ import {
   type SearchMode,
   type SearchScope,
 } from "../search"
+import { useActionReporter } from "../notices"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 import { ApiHealthPanel } from "./api-health"
 import { EmptyState } from "./empty-state"
 import { EntryDetail } from "./entry-detail"
 import { EntryEvents } from "./entry-events"
 import { EntryRow } from "./entry-row"
-import { PollingPill, StatusBadge } from "./status-badge"
+import { PollingPill, SimulatedPill, StatusBadge } from "./status-badge"
 import { Toolbar, ToolbarButton } from "./toolbar"
 import type { SelectOption, SortOrder } from "./toolbar"
+
+/** Why a simulation didn't start, for the notice. The buttons rule most out. */
+const SIMULATION_REFUSED: Record<
+  Extract<SimulationResult, { ok: false }>["reason"],
+  string
+> = {
+  "api-not-registered":
+    "Pass `apis: [api]` to createRtkQueryDevtools() to enable simulation.",
+  "not-settled": "Wait for the request in flight to settle.",
+  "already-simulated": "Restore the current simulation first.",
+  "not-found": "The entry is no longer in the cache.",
+}
 
 const STATUS_SEVERITY: Record<DerivedQueryStatus, number> = {
   error: 0,
@@ -128,6 +147,7 @@ export function QueriesTab({
   environment,
   apiHealth,
 }: QueriesTabProps) {
+  const reporter = useActionReporter()
   const [search, setSearch] = usePersistentState("queries.search", "")
   const [sort, setSort] = usePersistentState<SortKey>(
     "queries.sort",
@@ -304,12 +324,14 @@ export function QueriesTab({
                   ? "Reset all APIs? This clears every cached query and mutation across every registered api."
                   : "Reset API state? This clears every cached query and mutation."
                 if (window.confirm(confirmMessage)) {
-                  if (isAllApis) {
-                    for (const path of reducerPaths)
-                      resetApiState(registry, path)
-                  } else {
-                    resetApiState(registry, activeApi)
-                  }
+                  reporter.run("Reset", () => {
+                    if (isAllApis) {
+                      for (const path of reducerPaths)
+                        resetApiState(registry, path)
+                    } else {
+                      resetApiState(registry, activeApi)
+                    }
+                  })
                 }
               }}
             >
@@ -359,6 +381,12 @@ export function QueriesTab({
                     <QueryRow
                       classes={classes}
                       entry={entry}
+                      simulated={
+                        registry.getSimulation(
+                          entry.reducerPath,
+                          entry.queryCacheKey
+                        )?.kind
+                      }
                       showApi={isAllApis}
                       selected={isSelected}
                       onSelect={() =>
@@ -396,12 +424,14 @@ export function QueriesTab({
 function QueryRow({
   classes,
   entry,
+  simulated,
   showApi,
   selected,
   onSelect,
 }: {
   classes: RtkQueryDevtoolsClasses
   entry: QueryEntry
+  simulated: SimulationKind | undefined
   showApi: boolean
   selected: boolean
   onSelect: () => void
@@ -423,7 +453,14 @@ function QueryRow({
       apiLabel={showApi ? entry.reducerPath : undefined}
       title={entry.endpointName}
       subtitle={formatQueryCacheKey(entry.queryCacheKey, entry.originalArgs)}
-      indicators={entry.isPolling && <PollingPill classes={classes} />}
+      indicators={
+        (entry.isPolling || simulated) && (
+          <span className="rtkq:inline-flex rtkq:gap-1">
+            {simulated && <SimulatedPill classes={classes} kind={simulated} />}
+            {entry.isPolling && <PollingPill classes={classes} />}
+          </span>
+        )
+      }
       badges={
         <span
           className={clsx(
@@ -457,7 +494,27 @@ function QueryDetail({
   onRemoved: () => void
   initialSearch?: string
 }) {
+  const reporter = useActionReporter()
   const canRefetch = !!registry.getApi(entry.reducerPath)
+  const simulation = registry.getSimulation(
+    entry.reducerPath,
+    entry.queryCacheKey
+  )
+  const needsApi =
+    "Pass `apis: [api]` to createRtkQueryDevtools() to enable this"
+  const simulateTitle = (what: string) =>
+    !canRefetch
+      ? needsApi
+      : entry.status === "pending" || !entry.requestId
+        ? "Wait for the request in flight to settle"
+        : `Show this query ${what} until you restore it. Restoring refetches.`
+  const canSimulate =
+    canRefetch && entry.status !== "pending" && !!entry.requestId
+  const trigger = (kind: SimulationKind) =>
+    reporter.run("Simulation", () => {
+      const result = simulate(registry, entry, kind)
+      if (!result.ok) throw new Error(SIMULATION_REFUSED[result.reason])
+    })
   return (
     <EntryDetail
       classes={classes}
@@ -521,29 +578,80 @@ function QueryDetail({
             classes={classes}
             icon={RefreshCw}
             disabled={!canRefetch}
-            title={
-              canRefetch
-                ? undefined
-                : "Pass `apis: [api]` to createRtkQueryDevtools() to enable Refetch"
-            }
+            title={canRefetch ? undefined : needsApi}
             onClick={() =>
-              refetch(
-                registry,
-                entry.reducerPath,
-                entry.endpointName,
-                entry.originalArgs
+              reporter.reportRequest(
+                `Refetch of ${entry.endpointName}`,
+                reporter.run("Refetch", () =>
+                  refetch(
+                    registry,
+                    entry.reducerPath,
+                    entry.endpointName,
+                    entry.originalArgs
+                  )
+                )
               )
             }
           >
             Refetch
           </ToolbarButton>
+          {simulation ? (
+            <ToolbarButton
+              classes={classes}
+              icon={RotateCcw}
+              variant="warning"
+              pressed
+              title={`Ends the simulated ${simulation.kind === "error" ? "error" : "loading state"} and refetches`}
+              onClick={() =>
+                reporter.reportRequest(
+                  `Restoring ${entry.endpointName}`,
+                  reporter.run("Restore", () =>
+                    restoreSimulation(registry, entry)
+                  )
+                )
+              }
+            >
+              Restore
+            </ToolbarButton>
+          ) : (
+            <>
+              <ToolbarButton
+                classes={classes}
+                iconOnly
+                icon={Loader2}
+                variant="warning"
+                disabled={!canSimulate}
+                title={simulateTitle("loading")}
+                onClick={() => trigger("loading")}
+              >
+                Simulate loading
+              </ToolbarButton>
+              <ToolbarButton
+                classes={classes}
+                iconOnly
+                icon={CircleAlert}
+                variant="warning"
+                disabled={!canSimulate}
+                title={simulateTitle("as failed")}
+                onClick={() => trigger("error")}
+              >
+                Simulate error
+              </ToolbarButton>
+            </>
+          )}
           {entry.providedTags.length > 0 && (
             <ToolbarButton
               classes={classes}
               icon={RotateCw}
               variant="warning"
               onClick={() =>
-                invalidateTags(registry, entry.reducerPath, entry.providedTags)
+                reporter.run("Invalidate", () =>
+                  invalidateTags(
+                    registry,
+                    entry.reducerPath,
+                    entry.providedTags
+                  )
+                )
               }
             >
               Invalidate
@@ -554,7 +662,13 @@ function QueryDetail({
             icon={Trash2}
             variant="danger"
             onClick={() => {
-              removeQueryEntry(registry, entry.reducerPath, entry.queryCacheKey)
+              reporter.run("Remove", () =>
+                removeQueryEntry(
+                  registry,
+                  entry.reducerPath,
+                  entry.queryCacheKey
+                )
+              )
               onRemoved()
             }}
           >

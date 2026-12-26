@@ -68,7 +68,9 @@ than one is found.
 `inactive`, `uninitialized`), subscriber count, polling indicator, and relative last-updated
 time. Selecting one shows its args, data, error, provided tags, full request history, and the
 raw entry. Actions: **Refetch**, **Invalidate tags**, **Remove**, plus a global **Reset API
-state**.
+state**. **Simulate error** and **Simulate loading** force an entry into either state, through
+the same actions a real request dispatches, until you **Restore** it. A refetch that fails
+says so in a notice, with the server's error.
 
 The toolbar also carries **offline** and **focus** toggles that dispatch RTK Query's own
 global actions, so you can exercise `refetchOnReconnect` and `refetchOnFocus` without
@@ -77,11 +79,13 @@ touching your app or your network.
 **Mutations.** Keyed by request id (or `fixedCacheKey`), with arguments recovered from the
 timeline, since RTK Query's mutation state doesn't retain them.
 
-**Tags.** Provided tags grouped by type, expandable to the exact cache entries each one
-touches, with per-tag **Invalidate**.
+**Tags.** Provided tags grouped by type, each listing exactly the cache entries invalidating
+it would hit (through RTK's own `selectInvalidatedBy` when the api is registered), with
+per-tag **Invalidate**.
 
 **Timeline.** A live request log with durations and outcomes, pause/clear, plus per-endpoint
-timing aggregates (fastest / median / average / slowest) and error counts.
+timing aggregates (fastest / median / average / slowest) and error counts. Open a request to
+**Replay** it, jump to its cache entry, or copy it as JSON.
 
 An **API config** strip surfaces `keepUnusedDataFor`, `invalidationBehavior`, and the
 `refetchOn*` flags, and warns when RTK Query reports `middlewareRegistered: "conflict"`,
@@ -105,6 +109,7 @@ page.
 | Redux actions related to an entry                   | ✓                                               | Request history                        |
 | Api state and stats                                 | ✓                                               | Api config strip, per-endpoint timings |
 | Refetch, invalidate, remove, reset                  |                                                 | ✓                                      |
+| Simulate an error or loading state                  |                                                 | ✓                                      |
 | Offline and focus simulation                        |                                                 | ✓                                      |
 | Request timeline                                    |                                                 | ✓                                      |
 | Tags grouped by type, with what they'd invalidate   |                                                 | ✓                                      |

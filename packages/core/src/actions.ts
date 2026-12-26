@@ -1,5 +1,20 @@
 import type { DevtoolsRegistry } from "./registry"
-import type { MutationEntry, RefetchResult, TagDescription } from "./types"
+import {
+  buildEndAction,
+  buildErrorAction,
+  buildLoadingAction,
+  SIMULATED_ERROR,
+  type Simulation,
+} from "./simulation"
+import type {
+  MutationEntry,
+  QueryEntry,
+  RefetchResult,
+  RequestOutcome,
+  SimulationKind,
+  SimulationResult,
+  TagDescription,
+} from "./types"
 
 /**
  * These four action types are constructible from `reducerPath` alone. They
@@ -79,8 +94,108 @@ export function refetch(
   const initiate = api?.endpoints[endpointName]?.initiate
   if (!api || !initiate) return { ok: false, reason: "api-not-registered" }
 
-  registry.dispatch(
+  const request = registry.dispatch(
     initiate(originalArgs, { subscribe: false, forceRefetch: true })
+  ) as { unwrap?: () => Promise<unknown> } | undefined
+  // `initiate` returns a promise-like with `unwrap()`, which rejects with the
+  // request's error. Anything else (a test double, a custom middleware that
+  // swallowed the thunk) has nothing to wait on.
+  const settled: Promise<RequestOutcome> =
+    typeof request?.unwrap === "function"
+      ? request.unwrap().then(
+          () => ({ ok: true }),
+          (error: unknown) => ({ ok: false, error })
+        )
+      : Promise.resolve({ ok: true })
+  return { ok: true, settled }
+}
+
+let simulatedRequestCount = 0
+
+/**
+ * Forces a query into an error or loading state, as TanStack Query's
+ * devtools do, until {@link restoreSimulation}. The query must have settled
+ * once: an error needs the request it failed, and an in-flight request
+ * would overwrite either state the moment it lands.
+ *
+ * Needs the api registered, like Refetch, because restoring is a refetch:
+ * a simulated state has no real data of its own to go back to.
+ */
+export function simulate(
+  registry: DevtoolsRegistry,
+  entry: QueryEntry,
+  kind: SimulationKind,
+  error: unknown = SIMULATED_ERROR
+): SimulationResult {
+  if (!registry.getApi(entry.reducerPath)?.endpoints[entry.endpointName]) {
+    return { ok: false, reason: "api-not-registered" }
+  }
+  if (registry.getSimulation(entry.reducerPath, entry.queryCacheKey)) {
+    return { ok: false, reason: "already-simulated" }
+  }
+  const raw = rawQueryEntry(registry, entry.reducerPath, entry.queryCacheKey)
+  if (!raw) return { ok: false, reason: "not-found" }
+  if (!raw.requestId || raw.status === "pending") {
+    return { ok: false, reason: "not-settled" }
+  }
+
+  const simulation: Simulation = {
+    kind,
+    reducerPath: entry.reducerPath,
+    queryCacheKey: entry.queryCacheKey,
+    endpointName: entry.endpointName,
+    originalArgs: entry.originalArgs,
+    requestId:
+      kind === "error"
+        ? raw.requestId
+        : `rtk-query-devtools-simulated-${++simulatedRequestCount}`,
+    seq: raw.startedSeq ?? 0,
+  }
+  // Recorded first, so the middleware's reconcile pass on this very dispatch
+  // already sees the entry's new requestId as the simulation's own.
+  registry.setSimulation(simulation)
+  registry.dispatch(
+    kind === "error"
+      ? buildErrorAction(simulation, error)
+      : buildLoadingAction(simulation)
   )
   return { ok: true }
+}
+
+/**
+ * Ends a simulation and refetches, which is the only honest way back: the
+ * entry's real state is whatever the server says now. Returns the refetch's
+ * result, so a failed restore can be reported.
+ */
+export function restoreSimulation(
+  registry: DevtoolsRegistry,
+  entry: QueryEntry
+): RefetchResult {
+  const simulation = registry.getSimulation(
+    entry.reducerPath,
+    entry.queryCacheKey
+  )
+  if (simulation) {
+    registry.deleteSimulation(entry.reducerPath, entry.queryCacheKey)
+    if (simulation.kind === "loading") {
+      registry.dispatch(buildEndAction(simulation))
+    }
+  }
+  return refetch(
+    registry,
+    entry.reducerPath,
+    entry.endpointName,
+    entry.originalArgs
+  )
+}
+
+function rawQueryEntry(
+  registry: DevtoolsRegistry,
+  reducerPath: string,
+  queryCacheKey: string
+): { requestId?: string; status?: string; startedSeq?: number } | undefined {
+  const state = registry.getState() as
+    | Record<string, { queries?: Record<string, never> }>
+    | undefined
+  return state?.[reducerPath]?.queries?.[queryCacheKey]
 }

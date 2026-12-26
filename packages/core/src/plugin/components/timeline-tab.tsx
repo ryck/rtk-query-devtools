@@ -1,16 +1,19 @@
 import { useVirtualizer } from "@tanstack/react-virtual"
-import { Pause, Play, Trash2 } from "lucide-react"
+import { ArrowUpRight, Copy, Pause, Play, RotateCw, Trash2 } from "lucide-react"
 import { useRef, useState } from "react"
+import { refetch } from "../../actions"
 import type { DevtoolsRegistry } from "../../registry"
+import { getRtkQuerySlice } from "../../selectors"
 import type { EndpointType, TimelineEvent } from "../../types"
 import { ALL_APIS, buildApiOptions } from "../all-apis"
-import { formatDuration, formatTimestamp } from "../format"
+import { formatDuration, formatTimestamp, safeStringify } from "../format"
 import {
   enumCodec,
   sortOrderCodec,
   usePersistentState,
 } from "../hooks/use-persistent-state"
 import { createSearchMatcher, SEARCH_MODES, type SearchMode } from "../search"
+import { useActionReporter } from "../notices"
 import { computeTimelineStats } from "../stats"
 import type { RtkQueryDevtoolsClasses } from "../theme"
 import { EmptyState } from "./empty-state"
@@ -33,6 +36,7 @@ export interface TimelineTabProps {
   reducerPaths: string[]
   activeApi: string
   onApiChange: (reducerPath: string) => void
+  onNavigateToQuery: (queryCacheKey: string, reducerPath: string) => void
 }
 
 export function TimelineTab({
@@ -41,7 +45,9 @@ export function TimelineTab({
   reducerPaths,
   activeApi,
   onApiChange,
+  onNavigateToQuery,
 }: TimelineTabProps) {
+  const reporter = useActionReporter()
   const [search, setSearch] = usePersistentState("timeline.search", "")
   // The timeline is recorded oldest-first, so descending is newest-first, the
   // sensible default for a live event log.
@@ -90,6 +96,15 @@ export function TimelineTab({
   const detail = selected && (
     <EntryDetail
       classes={classes}
+      actions={
+        <TimelineActions
+          classes={classes}
+          registry={registry}
+          event={selected}
+          reporter={reporter}
+          onNavigateToQuery={onNavigateToQuery}
+        />
+      }
       metaRows={[
         { label: "Kind", value: KIND_LABEL[selected.kind] },
         { label: "Request ID", value: selected.requestId },
@@ -255,5 +270,107 @@ function TimelineRow({
       timestamp={formatTimestamp(event.startedTimeStamp)}
       duration={formatDuration(event.durationMs)}
     />
+  )
+}
+
+function TimelineActions({
+  classes,
+  registry,
+  event,
+  reporter,
+  onNavigateToQuery,
+}: {
+  classes: RtkQueryDevtoolsClasses
+  registry: DevtoolsRegistry
+  event: TimelineEvent
+  reporter: ReturnType<typeof useActionReporter>
+  onNavigateToQuery: (queryCacheKey: string, reducerPath: string) => void
+}) {
+  const isMutation = event.kind === "mutation"
+  const canReplay = !isMutation && !!registry.getApi(event.reducerPath)
+  // The entry this request filled may have been removed or collected since.
+  const inCache =
+    event.queryCacheKey !== undefined &&
+    event.queryCacheKey in
+      (getRtkQuerySlice(registry.getState(), event.reducerPath)?.queries ?? {})
+
+  return (
+    <>
+      <ToolbarButton
+        classes={classes}
+        icon={RotateCw}
+        disabled={!canReplay}
+        title={
+          isMutation
+            ? "Replaying a mutation would send it to the server again, so it isn't offered"
+            : canReplay
+              ? "Runs this request again with the same arguments"
+              : "Pass `apis: [api]` to createRtkQueryDevtools() to enable Replay"
+        }
+        onClick={() =>
+          reporter.reportRequest(
+            `Replay of ${event.endpointName}`,
+            reporter.run("Replay", () =>
+              refetch(
+                registry,
+                event.reducerPath,
+                event.endpointName,
+                event.originalArgs
+              )
+            )
+          )
+        }
+      >
+        Replay
+      </ToolbarButton>
+      {!isMutation && (
+        <ToolbarButton
+          classes={classes}
+          icon={ArrowUpRight}
+          disabled={!inCache}
+          title={
+            inCache
+              ? "Opens the cache entry this request filled"
+              : "This request's cache entry is no longer in the cache"
+          }
+          onClick={() => {
+            if (event.queryCacheKey) {
+              onNavigateToQuery(event.queryCacheKey, event.reducerPath)
+            }
+          }}
+        >
+          Query
+        </ToolbarButton>
+      )}
+      <ToolbarButton
+        classes={classes}
+        iconOnly
+        icon={Copy}
+        title="Copy this request as JSON"
+        onClick={() => {
+          // Absent outside secure contexts, so this is a real branch.
+          const clipboard = navigator.clipboard
+          if (!clipboard) {
+            reporter.notify({
+              tone: "error",
+              title: "Copy failed",
+              detail: "The clipboard isn't available on this page.",
+            })
+            return
+          }
+          clipboard.writeText(safeStringify(event)).then(
+            () => reporter.notify({ tone: "success", title: "Copied" }),
+            (error: unknown) =>
+              reporter.notify({
+                tone: "error",
+                title: "Copy failed",
+                detail: String(error),
+              })
+          )
+        }}
+      >
+        Copy
+      </ToolbarButton>
+    </>
   )
 }

@@ -4,6 +4,7 @@ import {
   formatQueryCacheKey,
   formatRelativeTime,
   safeStringify,
+  describeError,
 } from "./format"
 
 function namedFn() {}
@@ -115,5 +116,29 @@ describe("safeStringify", () => {
 
   it("falls back to String() rather than throwing on values it cannot handle", () => {
     expect(() => safeStringify(Symbol("nope"))).not.toThrow()
+  })
+})
+
+describe("describeError", () => {
+  it("names an HTTP error by status, with the server's message", () => {
+    expect(describeError({ status: 500, data: { message: "Boom" } })).toBe(
+      "HTTP 500: Boom"
+    )
+    expect(describeError({ status: 404, data: "Not here" })).toBe(
+      "HTTP 404: Not here"
+    )
+    expect(describeError({ status: 503, data: undefined })).toBe("HTTP 503")
+  })
+
+  it("keeps fetchBaseQuery's own error codes", () => {
+    expect(
+      describeError({ status: "FETCH_ERROR", error: "TypeError: offline" })
+    ).toBe("FETCH_ERROR: TypeError: offline")
+  })
+
+  it("uses a thrown error's message, and cuts long values short", () => {
+    expect(describeError({ name: "Error", message: "Nope" })).toBe("Nope")
+    expect(describeError("x".repeat(500))).toHaveLength(160)
+    expect(describeError({ weird: true })).toBe('{"weird":true}')
   })
 })

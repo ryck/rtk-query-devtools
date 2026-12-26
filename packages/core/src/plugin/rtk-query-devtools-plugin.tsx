@@ -23,6 +23,7 @@ import {
   usePersistentState,
 } from "./hooks/use-persistent-state"
 import { useRtkQueryDevtoolsState } from "./hooks/use-rtkq-state"
+import { NoticesProvider } from "./notices"
 import { ensurePanelStyles } from "./panel-styles"
 import { SpinKeyframes } from "./spin-keyframes"
 import { getClasses, resolveThemeMode } from "./theme"
@@ -185,9 +186,14 @@ export function RtkQueryDevtoolsPlugin({
     })
   }
 
-  const navigateToQuery = (queryCacheKey: string) => {
+  const navigateToQuery = (queryCacheKey: string, reducerPath?: string) => {
     setActiveTab("queries")
     setSelectedQueryKey(queryCacheKey)
+    // From the timeline the entry may belong to another api than the one
+    // shown; switch to it, unless the merged view already includes it.
+    if (reducerPath && !isAllApis && reducerPath !== activeApi) {
+      setActiveApi(reducerPath)
+    }
   }
 
   const navigateToTag = (tag: TagDescription) => {
@@ -216,122 +222,126 @@ export function RtkQueryDevtoolsPlugin({
   return (
     <div
       className={clsx(
-        "rtkq:flex rtkq:h-full rtkq:w-full rtkq:flex-col rtkq:font-sans",
+        // Relative, so notices can float in its corner.
+        "rtkq:relative rtkq:flex rtkq:h-full rtkq:w-full rtkq:flex-col rtkq:font-sans",
         classes.root
       )}
     >
-      <SpinKeyframes />
+      <NoticesProvider classes={classes}>
+        <SpinKeyframes />
 
-      <div
-        className={clsx(
-          "rtkq:flex rtkq:shrink-0 rtkq:items-center rtkq:justify-between rtkq:gap-2 rtkq:border-b rtkq:pr-2",
-          classes.border
-        )}
-      >
         <div
-          role="tablist"
-          aria-label="RTK Query devtools sections"
-          className="rtkq:flex rtkq:shrink-0"
+          className={clsx(
+            "rtkq:flex rtkq:shrink-0 rtkq:items-center rtkq:justify-between rtkq:gap-2 rtkq:border-b rtkq:pr-2",
+            classes.border
+          )}
         >
-          {TABS.map((tab) => {
-            const count = tabCounts[tab.id]
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`${idPrefix}-tab-${tab.id}`}
-                aria-selected={activeTab === tab.id}
-                aria-controls={`${idPrefix}-tabpanel`}
-                onClick={() => setActiveTab(tab.id)}
-                className={clsx(
-                  "rtkq:-mb-px rtkq:cursor-pointer rtkq:border-b-2 rtkq:bg-transparent rtkq:px-3 rtkq:py-2 rtkq:text-xs rtkq:font-semibold",
-                  activeTab === tab.id
-                    ? clsx(classes.accent, classes.accentBorder)
-                    : clsx("rtkq:border-transparent", classes.textMuted)
-                )}
-              >
-                {tab.label}
-                {count > 0 && (
-                  <span
-                    className={clsx(
-                      "rtkq:ml-1 rtkq:font-normal",
-                      classes.textDimmed
-                    )}
-                  >
-                    {count > 999 ? "999+" : count}
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          <div
+            role="tablist"
+            aria-label="RTK Query devtools sections"
+            className="rtkq:flex rtkq:shrink-0"
+          >
+            {TABS.map((tab) => {
+              const count = tabCounts[tab.id]
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`${idPrefix}-tab-${tab.id}`}
+                  aria-selected={activeTab === tab.id}
+                  aria-controls={`${idPrefix}-tabpanel`}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={clsx(
+                    "rtkq:-mb-px rtkq:cursor-pointer rtkq:border-b-2 rtkq:bg-transparent rtkq:px-3 rtkq:py-2 rtkq:text-xs rtkq:font-semibold",
+                    activeTab === tab.id
+                      ? clsx(classes.accent, classes.accentBorder)
+                      : clsx("rtkq:border-transparent", classes.textMuted)
+                  )}
+                >
+                  {tab.label}
+                  {count > 0 && (
+                    <span
+                      className={clsx(
+                        "rtkq:ml-1 rtkq:font-normal",
+                        classes.textDimmed
+                      )}
+                    >
+                      {count > 999 ? "999+" : count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {activeTab === "queries" && (
+            <StatusSummary
+              classes={classes}
+              counts={statusCounts}
+              activeStatuses={activeStatuses}
+              onToggle={toggleStatus}
+            />
+          )}
         </div>
 
-        {activeTab === "queries" && (
-          <StatusSummary
-            classes={classes}
-            counts={statusCounts}
-            activeStatuses={activeStatuses}
-            onToggle={toggleStatus}
-          />
-        )}
-      </div>
-
-      <div
-        role="tabpanel"
-        id={`${idPrefix}-tabpanel`}
-        aria-labelledby={`${idPrefix}-tab-${activeTab}`}
-        className="rtkq:min-h-0 rtkq:flex-1"
-      >
-        {activeTab === "queries" && (
-          <QueriesTab
-            classes={classes}
-            registry={registry}
-            entries={queryEntries}
-            reducerPaths={reducerPaths}
-            activeApi={activeApi}
-            onApiChange={setActiveApi}
-            onSelectTag={navigateToTag}
-            selectedKey={selectedQueryKey}
-            onSelectKey={setSelectedQueryKey}
-            activeStatuses={activeStatuses}
-            environment={environment}
-            apiHealth={apiHealth}
-          />
-        )}
-        {activeTab === "mutations" && (
-          <MutationsTab
-            classes={classes}
-            registry={registry}
-            state={state}
-            reducerPaths={reducerPaths}
-            activeApi={activeApi}
-            onApiChange={setActiveApi}
-          />
-        )}
-        {activeTab === "tags" && (
-          <TagsTab
-            key={tagFocus ? `${tagFocus.type}:${tagFocus.id ?? ""}` : "tags"}
-            classes={classes}
-            registry={registry}
-            state={state}
-            reducerPaths={reducerPaths}
-            activeApi={activeApi}
-            onApiChange={setActiveApi}
-            onNavigateToQuery={navigateToQuery}
-            initialSearch={tagFocus?.type}
-          />
-        )}
-        {activeTab === "timeline" && (
-          <TimelineTab
-            classes={classes}
-            registry={registry}
-            reducerPaths={reducerPaths}
-            activeApi={activeApi}
-            onApiChange={setActiveApi}
-          />
-        )}
-      </div>
+        <div
+          role="tabpanel"
+          id={`${idPrefix}-tabpanel`}
+          aria-labelledby={`${idPrefix}-tab-${activeTab}`}
+          className="rtkq:min-h-0 rtkq:flex-1"
+        >
+          {activeTab === "queries" && (
+            <QueriesTab
+              classes={classes}
+              registry={registry}
+              entries={queryEntries}
+              reducerPaths={reducerPaths}
+              activeApi={activeApi}
+              onApiChange={setActiveApi}
+              onSelectTag={navigateToTag}
+              selectedKey={selectedQueryKey}
+              onSelectKey={setSelectedQueryKey}
+              activeStatuses={activeStatuses}
+              environment={environment}
+              apiHealth={apiHealth}
+            />
+          )}
+          {activeTab === "mutations" && (
+            <MutationsTab
+              classes={classes}
+              registry={registry}
+              state={state}
+              reducerPaths={reducerPaths}
+              activeApi={activeApi}
+              onApiChange={setActiveApi}
+            />
+          )}
+          {activeTab === "tags" && (
+            <TagsTab
+              key={tagFocus ? `${tagFocus.type}:${tagFocus.id ?? ""}` : "tags"}
+              classes={classes}
+              registry={registry}
+              state={state}
+              reducerPaths={reducerPaths}
+              activeApi={activeApi}
+              onApiChange={setActiveApi}
+              onNavigateToQuery={navigateToQuery}
+              initialSearch={tagFocus?.type}
+            />
+          )}
+          {activeTab === "timeline" && (
+            <TimelineTab
+              classes={classes}
+              registry={registry}
+              reducerPaths={reducerPaths}
+              activeApi={activeApi}
+              onApiChange={setActiveApi}
+              onNavigateToQuery={navigateToQuery}
+            />
+          )}
+        </div>
+      </NoticesProvider>
     </div>
   )
 }

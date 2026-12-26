@@ -84,3 +84,42 @@ export function safeStringify(value: unknown, space = 2): string {
     return String(value)
   }
 }
+
+const MAX_ERROR_LENGTH = 160
+
+/**
+ * One line describing a request's error, for a notice. Knows the shapes RTK
+ * Query produces: fetchBaseQuery's `{ status, data }` for an HTTP error and
+ * `{ status: "FETCH_ERROR", error }` for the rest, and a serialized
+ * `{ name, message }` for anything thrown.
+ */
+export function describeError(error: unknown): string {
+  if (typeof error === "string") return truncate(error)
+  if (error && typeof error === "object") {
+    const e = error as Record<string, unknown>
+    if (typeof e.status === "number") {
+      const message = messageOf(e.data)
+      return truncate(`HTTP ${e.status}${message ? `: ${message}` : ""}`)
+    }
+    if (typeof e.status === "string") {
+      return truncate(
+        typeof e.error === "string" ? `${e.status}: ${e.error}` : e.status
+      )
+    }
+    const message = messageOf(error)
+    if (message) return truncate(message)
+  }
+  return truncate(safeStringify(error, 0))
+}
+
+function messageOf(value: unknown): string | undefined {
+  if (typeof value === "string") return value || undefined
+  const message = (value as { message?: unknown } | null)?.message
+  return typeof message === "string" && message ? message : undefined
+}
+
+function truncate(text: string): string {
+  return text.length > MAX_ERROR_LENGTH
+    ? `${text.slice(0, MAX_ERROR_LENGTH - 1)}…`
+    : text
+}

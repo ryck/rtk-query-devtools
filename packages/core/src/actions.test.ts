@@ -291,7 +291,7 @@ describe("refetch", () => {
     await result
     expect(fetch).toHaveBeenCalledTimes(1)
 
-    expect(refetch(registry, api.reducerPath, "getPost", 1)).toEqual({
+    expect(refetch(registry, api.reducerPath, "getPost", 1)).toMatchObject({
       ok: true,
     })
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))

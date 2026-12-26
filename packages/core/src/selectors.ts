@@ -4,6 +4,7 @@ import type {
   MutationEntry,
   QueryEntry,
   QueryStatus,
+  RtkQueryApiLike,
   TagDescription,
   TagGroup,
   TagGroupEntry,
@@ -399,4 +400,43 @@ export function selectTagGroups(
 
   tagGroupsCache.set(reducerPath, { tagsRef: provided.tags, result })
   return result
+}
+
+/**
+ * The query cache keys invalidating `tags` would hit, as RTK itself decides
+ * it: a tag with an id hits the queries providing exactly that id, and one
+ * without an id hits every query providing its type, whatever their ids.
+ *
+ * Uses the api's own `util.selectInvalidatedBy` when the api is registered,
+ * so the answer stays RTK's if its rules ever change, and otherwise the same
+ * rules applied to the normalized `provided` index. Both skip keys whose
+ * query has since been removed.
+ */
+export function selectInvalidatedBy(
+  state: unknown,
+  reducerPath: string,
+  tags: ReadonlyArray<TagDescription>,
+  api?: RtkQueryApiLike
+): string[] {
+  const native = api?.util?.selectInvalidatedBy
+  if (native) {
+    try {
+      return native(state, tags).map((entry) => entry.queryCacheKey)
+    } catch {
+      // A shape this RTK version's selector doesn't expect; fall through to
+      // ours, which reads both index shapes.
+    }
+  }
+
+  const slice = getRtkQuerySlice(state, reducerPath)
+  if (!slice) return []
+  const provided = normalizeProvided(slice.provided)
+  const keys = new Set<string>()
+  for (const tag of tags) {
+    const byId = provided.tags[tag.type]
+    if (!byId) continue
+    const hit = tag.id === undefined ? Object.values(byId).flat() : byId[tag.id]
+    for (const key of hit ?? []) keys.add(key)
+  }
+  return [...keys].filter((key) => key in slice.queries)
 }

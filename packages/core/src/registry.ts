@@ -1,4 +1,9 @@
 import { findRtkQueryReducerPaths } from "./discovery"
+import {
+  buildEndAction,
+  isSimulatedAction,
+  type Simulation,
+} from "./simulation"
 import type {
   EndpointType,
   RtkQueryApiLike,
@@ -53,6 +58,7 @@ export class DevtoolsRegistry {
   #timeline: TimelineEvent[] = []
   #maxTimelineEntries: number = DEFAULT_MAX_TIMELINE_ENTRIES
   #timelinePaused = false
+  #simulations = new Map<string, Simulation>()
 
   #reducerPaths: string[] = []
   #reducerPathsSignature = ""
@@ -154,6 +160,50 @@ export class DevtoolsRegistry {
     this.scheduleNotify()
   }
 
+  /** What the panel is currently forcing onto a query, if anything. */
+  getSimulation(
+    reducerPath: string,
+    queryCacheKey: string
+  ): Simulation | undefined {
+    return this.#simulations.get(simulationKey(reducerPath, queryCacheKey))
+  }
+
+  /** Used by actions.ts; see simulation.ts for what a simulation dispatches. */
+  setSimulation(simulation: Simulation): void {
+    this.#simulations.set(
+      simulationKey(simulation.reducerPath, simulation.queryCacheKey),
+      simulation
+    )
+    this.scheduleNotify()
+  }
+
+  deleteSimulation(reducerPath: string, queryCacheKey: string): void {
+    this.#simulations.delete(simulationKey(reducerPath, queryCacheKey))
+    this.scheduleNotify()
+  }
+
+  /**
+   * Drops simulations a real request has replaced (the entry's `requestId`
+   * moved on, or the entry is gone), so the panel stops calling them
+   * simulated. A replaced loading simulation still has its made-up request
+   * running as far as RTK's middleware knows, so that's ended too.
+   */
+  #reconcileSimulations(): void {
+    if (this.#simulations.size === 0) return
+    const state = this.getState() as
+      | Record<string, { queries?: Record<string, { requestId?: string }> }>
+      | undefined
+    for (const [key, simulation] of this.#simulations) {
+      const entry =
+        state?.[simulation.reducerPath]?.queries?.[simulation.queryCacheKey]
+      if (entry?.requestId === simulation.requestId) continue
+      this.#simulations.delete(key)
+      if (simulation.kind === "loading")
+        this.dispatch(buildEndAction(simulation))
+      this.scheduleNotify()
+    }
+  }
+
   /**
    * Called by the middleware after `next(action)`. Redux's `Middleware`
    * interface types `action` as `unknown` at this boundary (see
@@ -162,6 +212,9 @@ export class DevtoolsRegistry {
   recordAction(action: unknown): void {
     const type = (action as { type?: unknown } | null)?.type
     if (typeof type !== "string") return
+    this.#reconcileSimulations()
+    // The panel's own simulated requests aren't requests the app made.
+    if (isSimulatedAction(action)) return
 
     for (const reducerPath of this.getReducerPaths()) {
       const queryPrefix = `${reducerPath}/executeQuery/`
@@ -302,6 +355,10 @@ export class DevtoolsRegistry {
       for (const listener of this.#listeners) listener()
     }, NOTIFY_THROTTLE_MS)
   }
+}
+
+function simulationKey(reducerPath: string, queryCacheKey: string): string {
+  return `${reducerPath}\u0000${queryCacheKey}`
 }
 
 export const defaultRegistry = new DevtoolsRegistry()

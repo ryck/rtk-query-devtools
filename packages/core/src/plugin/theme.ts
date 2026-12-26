@@ -37,6 +37,8 @@ export interface RtkQueryDevtoolsClasses {
   warningBorder: string
   status: Record<DerivedQueryStatus, StatusClasses>
   polling: string
+  /** A notice floating over the panel: opaque, so the list doesn't show through. */
+  notice: string
   json: {
     key: string
     string: string
@@ -93,6 +95,7 @@ const lightClasses: RtkQueryDevtoolsClasses = {
     },
   },
   polling: "rtkq:bg-indigo-50 rtkq:text-indigo-600",
+  notice: "rtkq:bg-white rtkq:shadow-lg rtkq:shadow-neutral-900/10",
   json: {
     key: "rtkq:text-indigo-600",
     string: "rtkq:text-green-700",
@@ -148,6 +151,7 @@ const darkClasses: RtkQueryDevtoolsClasses = {
     },
   },
   polling: "rtkq:bg-indigo-500/10 rtkq:text-indigo-300",
+  notice: "rtkq:bg-neutral-800 rtkq:shadow-lg rtkq:shadow-black/40",
   json: {
     key: "rtkq:text-indigo-400",
     string: "rtkq:text-green-400",
