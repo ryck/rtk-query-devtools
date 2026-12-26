@@ -1,12 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router"
 import markdown from "../../../../packages/core/CHANGELOG.md?raw"
-import { Badge } from "@/components/ui/badge"
+import {
+  PageContentsBar,
+  PageContentsBody,
+  usePageContents,
+} from "@/components/page-contents"
 import {
   type ChangelogBlock,
   formatDay,
   parseChangelog,
   parseInline,
 } from "@/lib/changelog"
+import type { TableOfContentsItem } from "@/hooks/use-table-of-contents"
 import { textLink } from "@/lib/link"
 import { cn } from "@/lib/utils"
 
@@ -49,7 +54,19 @@ const releaseDates = import.meta.env.RELEASE_DATES
 /** "0.5.0" → "v0-5-0", since a dotted id needs escaping in CSS selectors. */
 const anchor = (version: string) => `v${version.replaceAll(".", "-")}`
 
+const toc: TableOfContentsItem[] = releases.map((release) => {
+  const iso = releaseDates[release.version]
+  return {
+    id: anchor(release.version),
+    title: release.version,
+    meta: iso ? formatDay(iso) : undefined,
+    depth: 2,
+  }
+})
+
 function Changelog() {
+  const contents = usePageContents(toc)
+
   return (
     <main className="mx-auto max-w-5xl px-6 py-16 sm:py-20">
       <span className="font-mono text-xs tracking-[0.2em] text-primary uppercase">
@@ -72,30 +89,13 @@ function Changelog() {
         </a>
       </p>
 
-      <nav aria-label="Releases" className="mt-8 flex flex-wrap gap-2">
-        {releases.map((release) => (
-          // A pill index, not prose links, so not `textLink` (see
-          // lib/link.ts), matching the section index on /features.
-          <Badge
-            key={release.version}
-            variant="outline"
-            className="h-auto px-3 py-1 font-mono text-muted-foreground transition-colors hover:border-mist hover:text-foreground"
-            // False positive: Base UI's `render` prop is a template; the
-            // anchor takes the version below as its children.
-            // oxlint-disable-next-line jsx-a11y/anchor-has-content, jsx-a11y/control-has-associated-label
-            render={<a href={`#${anchor(release.version)}`} />}
-          >
-            {release.version}
-          </Badge>
-        ))}
-      </nav>
-
-      <div className="mt-8">
+      <PageContentsBar {...contents} />
+      <PageContentsBody {...contents} className="mt-8">
         {releases.map((release) => (
           <section
             key={release.version}
             id={anchor(release.version)}
-            className="scroll-mt-24 border-t border-border pt-10 pb-6 first:border-t-0"
+            className="border-t border-border pt-10 pb-6 first:border-t-0"
           >
             <h2 className="flex items-baseline gap-3 font-mono text-2xl font-semibold text-foreground">
               {release.version}
@@ -134,7 +134,7 @@ function Changelog() {
             ))}
           </section>
         ))}
-      </div>
+      </PageContentsBody>
     </main>
   )
 }
