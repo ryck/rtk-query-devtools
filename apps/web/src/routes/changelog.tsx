@@ -14,7 +14,7 @@ import {
 } from "@/lib/changelog"
 import type { TableOfContentsItem } from "@/hooks/use-table-of-contents"
 import { textLink } from "@/lib/link"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 const TITLE = "Changelog | RTK Query Devtools"
 const DESCRIPTION =

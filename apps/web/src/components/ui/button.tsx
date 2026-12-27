@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 // `font-mono` is a local addition to the generated variants: every control on
 // this site is monospaced, and setting it here keeps it off ~20 call sites.

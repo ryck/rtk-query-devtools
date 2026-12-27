@@ -3,7 +3,7 @@
 import type { HighlighterCore } from "shiki/core"
 import { Check, Copy, FileCode2 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 import { brandCodeTheme, brandCodeThemeLight } from "@/lib/shiki-theme"
 import { Button } from "@/components/ui/button"
 

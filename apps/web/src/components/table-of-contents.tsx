@@ -18,7 +18,7 @@ import {
   measureLinkMetrics,
   type TocLinkMetrics,
 } from "@/lib/toc-path"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 type TableOfContentsContextValue = {
   items: TocItemData[]

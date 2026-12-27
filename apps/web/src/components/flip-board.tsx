@@ -4,7 +4,7 @@ import {
   useListPostsQuery,
   useListUsersQuery,
 } from "@rtk-query-devtools/demo-api"
-import { clsx } from "clsx"
+import { clsx } from "cn"
 
 type TileStatus = "fetching" | "fresh" | "error" | "inactive"
 
