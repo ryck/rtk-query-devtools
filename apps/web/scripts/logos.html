@@ -17,29 +17,22 @@
         background: transparent;
       }
 
-      /* The mark, sized by --s so one definition serves every icon size. */
-      .mark {
+      /* An icon: the mark on the page colour, sized by --s, the mark taking
+         --share of it, as the sibling sites' icons do. */
+      .icon {
         width: var(--s);
         height: var(--s);
         background: #0a0a0a;
-        border-radius: calc(var(--s) * 0.219);
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: calc(var(--s) * 0.125);
-        padding: calc(var(--s) * 0.156);
+        place-items: center;
       }
-      .mark i {
-        border-radius: calc(var(--s) * 0.047);
+      .icon svg,
+      #lockup svg {
         display: block;
       }
-      .paper {
-        background: #fafafa;
-      }
-      .line {
-        background: #464646;
-      }
-      .amber {
-        background: #d08700;
+      .icon svg {
+        width: calc(var(--s) * var(--share));
+        height: calc(var(--s) * var(--share));
       }
 
       #lockup {
@@ -63,17 +56,39 @@
     </style>
   </head>
   <body>
-    <!-- Rendered one at a time; the script sets --s and screenshots each. -->
-    <div id="icon" class="mark" style="--s: 512px">
-      <i class="paper"></i><i class="line"></i><i class="line"></i
-      ><i class="amber"></i>
+    <!-- Rendered one at a time; the script sets --s and --share for each. -->
+    <div id="icon" class="icon" style="--s: 512px; --share: 0.5">
+      <svg viewBox="0 0 64 64" fill="none">
+        <g
+          stroke="#fafafa"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="6" y="10" width="52" height="44" rx="10" />
+          <path d="M26 10 V54" />
+          <path d="M34 25 H48" />
+          <path d="M34 39 H43" />
+        </g>
+        <circle cx="16" cy="32" r="5" fill="#d08700" />
+      </svg>
     </div>
 
     <div id="lockup">
-      <div class="mark" style="--s: 96px">
-        <i class="paper"></i><i class="line"></i><i class="line"></i
-        ><i class="amber"></i>
-      </div>
+      <svg width="96" height="96" viewBox="0 0 64 64" fill="none">
+        <g
+          stroke="#fafafa"
+          stroke-width="5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="6" y="10" width="52" height="44" rx="10" />
+          <path d="M26 10 V54" />
+          <path d="M34 25 H48" />
+          <path d="M34 39 H43" />
+        </g>
+        <circle cx="16" cy="32" r="5" fill="#d08700" />
+      </svg>
       <span class="word">rtk-query-<b>devtools</b></span>
     </div>
   </body>

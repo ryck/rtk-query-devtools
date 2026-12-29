@@ -1,5 +1,5 @@
 /**
- * Renders the icon set and README lockup from the same 2x2 mark as
+ * Renders the icon set and README lockup from the same mark as
  * `public/favicon.svg`.
  *
  *   pnpm --filter web run logos
@@ -25,13 +25,17 @@ const PUBLIC = resolve(HERE, "../public")
 const TEMPLATE = resolve(HERE, "logos.html")
 const RESOLVED = resolve(HERE, "logos.resolved.html")
 
-/** Square PNG renditions of the mark. */
+/**
+ * Square PNG renditions of the mark, on the page colour. `share` is how much
+ * of the icon the mark takes: big in a tab, where every pixel counts; half
+ * for the app icons, which may be masked (80% safe zone); and as on the
+ * sibling sites for iOS, which rounds the corners itself.
+ */
 const ICONS = [
-  { file: "favicon-32.png", size: 32 },
-  { file: "favicon-192.png", size: 192 },
-  { file: "favicon-512.png", size: 512 },
-  // iOS masks this itself, so it ships full-bleed at the standard size.
-  { file: "apple-touch-icon.png", size: 180 },
+  { file: "favicon-32.png", size: 32, share: 0.9 },
+  { file: "favicon-192.png", size: 192, share: 0.5 },
+  { file: "favicon-512.png", size: 512, share: 0.5 },
+  { file: "apple-touch-icon.png", size: 180, share: 0.62 },
 ]
 
 function findFont(prefix) {
@@ -62,12 +66,18 @@ try {
   await page.evaluate(() => document.fonts.ready)
 
   const icon = page.locator("#icon")
-  for (const { file, size } of ICONS) {
+  for (const { file, size, share } of ICONS) {
     // Re-render the mark at its true pixel size rather than downscaling one
     // big capture, which keeps the small sizes from going mushy. Sequential by
     // necessity: every size resizes the same element before capturing it.
     // eslint-disable-next-line no-await-in-loop
-    await icon.evaluate((el, s) => el.style.setProperty("--s", `${s}px`), size)
+    await icon.evaluate(
+      (el, [s, part]) => {
+        el.style.setProperty("--s", `${s}px`)
+        el.style.setProperty("--share", String(part))
+      },
+      [size, share]
+    )
     // eslint-disable-next-line no-await-in-loop
     await icon.screenshot({ path: `${PUBLIC}/${file}` })
     console.log(`  ✓ ${file} (${size}x${size})`)
