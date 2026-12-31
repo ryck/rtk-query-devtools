@@ -1,15 +1,6 @@
 import { Heart } from "lucide-react"
 import { textLink } from "@/lib/link"
 
-const LINKS = [
-  { href: "https://www.npmjs.com/package/rtk-query-devtools", label: "npm" },
-  { href: "https://tanstack.com/devtools", label: "DevTools" },
-  {
-    href: "https://redux-toolkit.js.org/rtk-query/overview",
-    label: "RTK Query",
-  },
-]
-
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
@@ -47,19 +38,6 @@ export function SiteFooter() {
             </a>
           </span>
         </span>
-        <div className="flex gap-4">
-          {LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              className={textLink}
-            >
-              {link.label}
-            </a>
-          ))}
-        </div>
       </div>
     </footer>
   )
