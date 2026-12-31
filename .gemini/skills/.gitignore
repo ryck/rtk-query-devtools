@@ -1,0 +1,17 @@
+# pnpm
+/adopt-rtk-query
+/build-slices-and-selectors
+/debug-redux-toolkit-apps
+/design-state-ownership
+/devtools-framework-adapters
+/fuzzy-ranking
+/handle-side-effects
+/migrate-from-nextjs
+/migrate-from-react-router
+/migrate-to-modern-redux
+/modern-redux
+/react-router
+/react-start
+/redux-dataflow
+/router-query
+# pnpm end

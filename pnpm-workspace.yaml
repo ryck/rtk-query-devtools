@@ -9,3 +9,24 @@ minimumReleaseAgeExclude:
 allowBuilds:
   # Hooks are installed by the prepare script instead
   lefthook: false
+permissions:
+  "@reduxjs/toolkit":
+    skills:
+      [
+        adopt-rtk-query,
+        build-slices-and-selectors,
+        debug-redux-toolkit-apps,
+        design-state-ownership,
+        handle-side-effects,
+        migrate-to-modern-redux,
+        modern-redux,
+        redux-dataflow,
+      ]
+  "@tanstack/devtools-utils":
+    skills: true
+  "@tanstack/match-sorter-utils":
+    skills: true
+  "@tanstack/react-router":
+    skills: [migrate-from-react-router, react-router, router-query]
+  "@tanstack/react-start":
+    skills: [migrate-from-nextjs, react-start]
